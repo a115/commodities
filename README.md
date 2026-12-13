@@ -52,7 +52,7 @@ Found a rule we have wrong? Open an issue with the source. That is the most usef
 
 ## Where it is going
 
-The path is always the commodity, then the market: `commodities.power.gb`, `commodities.gas.gb`. Later, the same shape holds `commodities.power.de` or `commodities.gas.ttf`. Likely next for Great Britain: EFA blocks, settlement run dates, then trade versions and positions.
+The path is always the commodity, then the market: `commodities.power.gb`, `commodities.gas.gb`. Later, the same shape holds `commodities.power.de` or `commodities.gas.ttf`. Likely next for Great Britain: EFA blocks, then trade versions and positions.
 
 A rule goes in when it has a source, its edge cases are tested, and it has vectors. Market data, forecasts and price models stay out.
 
