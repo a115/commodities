@@ -36,7 +36,7 @@ round(pence_per_therm_to_gbp_per_mwh(70), 3)  # 23.885
 
 ## What a battery or a generator is paid
 
-When the system operator accepts an offer or a bid, the unit is paid for the accepted volume. If the meter then shows less than was accepted, part of the money is taken back. This works out both, for one unit in one settlement period:
+When the system operator accepts an offer or a bid, the unit is paid for the accepted volume. If the meter then shows less than was expected, part of the money can be taken back. This works out both, for one unit in one settlement period:
 
 ```python
 from decimal import Decimal as D
@@ -62,7 +62,7 @@ result = non_delivery(
 result.charge  # Decimal('570'): 3 MWh of the £200 offer, then 3 MWh of the £90 one
 ```
 
-You supply the accepted volumes, prices, meter readings and loss multiplier, all of which are in Elexon's settlement files. Working out the accepted volumes from plans and instructions is the next step, and is not here yet. Replacement Reserve, which left these rules on 29 October 2026, is not covered.
+You supply the accepted volumes, prices, expected and metered volumes, and loss multiplier, all of which are in Elexon's settlement files. The expected volume is Elexon's own figure (QME), not the plan plus what was accepted. Working out the accepted volumes from plans and instructions is the next step, and is not here yet. Replacement Reserve, which left these rules on 29 October 2026, is not covered.
 
 ## What it refuses
 
@@ -100,7 +100,7 @@ Copy the files into your tests and note the version. Don't generate them during 
 | Gas day | from 1 October 2015 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf), Uniform Network Code modification 0461 | the hand-worked cases |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) | the exact figure in the Schedule |
 
-For the payments, we took every half hour from 1 November 2023 to 7 November 2026 in which a battery we follow had an offer or bid accepted: 1,058,040 of them, using the Initial Settlement (SF) run. The cashflow matched Elexon's in all of them. So did the non-delivery charge. A match means that the difference is no more than the rounding in the figures Elexon prints can explain. That is usually a penny or less, but it can be pounds when a price is extreme. The files come from Elexon's portal, which needs an account, so that comparison is not in this repository. Other kinds of unit have not been checked.
+For the payments, we took every half hour from 1 November 2023 to 7 November 2026 in which a battery we follow had an offer or bid accepted: over a million of them, using the Initial Settlement (SF) run. Nearly all of them were settled under earlier versions of Section T, which had the same formulas apart from Replacement Reserve. The cashflow matched Elexon's in all of them. So did the non-delivery charge. A match means that the difference is no more than the rounding in the figures Elexon prints can explain. It is under 10p in 99% of them, but it can be pounds when a price is extreme. The files come from Elexon's portal, which needs an account, so that comparison is not in this repository. Other kinds of unit have not been checked.
 
 The clock changes come from your machine's timezone data, or from the `tzdata` package on Windows. The generated files say which release they used.
 

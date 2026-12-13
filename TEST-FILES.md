@@ -26,7 +26,7 @@ An end is never part of the period: the next one starts there.
 | `period_refused` | `settlement_date`, `number` | an error |
 | `local_time_refused` | `local_time`, `timezone` (`null` means none) | an error |
 | `mw_to_mwh` | `mw`, half-hour `periods` | `mwh` |
-| `balancing` | `pairs`, volumes, system prices, `loss_multiplier` | `cashflow`; `undelivered`, in order; `charge` |
+| `balancing` | `pairs`, volumes, system prices, `loss_multiplier` | `cashflow`; `undelivered`, in order, or left out where the Code doesn't settle the order; `charge` |
 | `balancing_refused` | `pairs`, `loss_multiplier` | an error |
 | `gas_day` | `date` | `start`, `end`, `hours` |
 | `gas_day_containing` | `instant` | `date` |

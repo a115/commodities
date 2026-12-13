@@ -81,9 +81,12 @@ def test_balancing(case: Any, order: int) -> None:
     pairs = accepted(case)[::order]
     assert cashflow(pairs, loss_multiplier=Decimal(case["loss_multiplier"])) == Decimal(case["cashflow"])
     result = non_delivery(pairs, **{name: Decimal(case[name]) for name in SETTLEMENT})
-    assert list(result.lines) == [
-        NonDeliveryLine(x["pair"], x["side"], Decimal(x["volume"]), Decimal(x["charge"])) for x in case["undelivered"]
-    ]
+    if "undelivered" in case:
+        assert list(result.lines) == [
+            NonDeliveryLine(x["pair"], x["side"], Decimal(x["volume"]), Decimal(x["charge"]))
+            for x in case["undelivered"]
+        ]
+    assert not any(line.charge.is_signed() for line in result.lines)
     assert result.charge == Decimal(case["charge"])
     for side, volume in (("offer", result.offer_volume), ("bid", result.bid_volume)):
         assert volume == sum(line.volume for line in result.lines if line.side == side)
