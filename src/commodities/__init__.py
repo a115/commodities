@@ -1,0 +1,9 @@
+"""Commodity market rules as code.
+
+The path to a rule is the commodity, then the market:
+
+    from commodities.power.gb import SettlementPeriod, settlement_periods
+    from commodities.gas.gb import GasDay, therms_to_mwh
+
+Every rule names its source. Instants are timezone-aware and come back in UTC.
+"""
