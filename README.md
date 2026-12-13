@@ -27,7 +27,7 @@ mw_to_mwh(Decimal(2), period_count(day))  # Decimal('46')
 GasDay(dt.date(2026, 3, 28)).hours  # 23
 GasDay(dt.date(2026, 3, 29)).hours  # 24
 
-pence_per_therm_to_gbp_per_mwh(70)  # 23.885
+round(pence_per_therm_to_gbp_per_mwh(70), 3)  # 23.885
 ```
 
 ## What it refuses
