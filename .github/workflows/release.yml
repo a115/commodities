@@ -1,0 +1,29 @@
+name: Release
+
+# A version tag builds the package and publishes it to PyPI. PyPI trusts this workflow by name, so there is no token.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: The tag is the package version
+        run: test "$GITHUB_REF_NAME" = "v$(uv version --short)"
+      - run: uv run --locked pytest --doctest-modules src tests
+      - run: uv build
+      - run: uv publish --trusted-publishing always

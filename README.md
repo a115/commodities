@@ -4,6 +4,10 @@ Commodity market rules as code. Each rule names its source and comes with test d
 
 It starts small: electricity and gas in Great Britain.
 
+```
+uv add git+https://github.com/a115/commodities
+```
+
 ```python
 import datetime as dt
 from decimal import Decimal
@@ -38,7 +42,7 @@ Instants come back in UTC. Conversions answer in the type you give them: `Decima
 
 ## Test your own system
 
-[`vectors/`](vectors/) holds the expected answers as JSON: every settlement period on the clock-change days from 2024 to 2027, the gas days around them, and unit conversions. It also lists values your system should refuse. You don't need Python, or this library, to use them.
+[`vectors/`](https://github.com/a115/commodities/tree/main/vectors) holds the expected answers as JSON: every settlement period on the clock-change days from 2024 to 2027, the gas days around them, and unit conversions. It also lists values your system should refuse. You don't need Python, or this library, to use them.
 
 ## How we know it's right
 
