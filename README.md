@@ -5,7 +5,7 @@ Commodity market rules as code. Each rule names its source and comes with test d
 It starts small: electricity and gas in Great Britain.
 
 ```
-uv add git+https://github.com/a115/commodities
+pip install commodities
 ```
 
 ```python
