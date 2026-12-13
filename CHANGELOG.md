@@ -12,7 +12,7 @@ Answers to valid input have not changed.
 Also new:
 
 - `cases/gb.json`: the hard cases, worked out by hand and never written by the library.
-- `vectors/gb_settlement_periods.csv`, and a zip of all the test files with each release.
+- `vectors/gb_settlement_periods.csv`, and a zip of all the test files with each release. `TEST-FILES.md` explains every field.
 - The comparison with Elexon now fails if Elexon's data has a period missing, extra or repeated. It used to mention a missing one and pass. Elexon has never published a price for one of the periods checked, 1 January 2019 period 23, and the check names it.
 
 ## 0.1.0, 13 December 2026

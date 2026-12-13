@@ -46,7 +46,7 @@ Every period and gas day includes its start and not its end. Instants come back 
 
 ## Test your own system
 
-You don't need Python, or this library, to use these files. [Each release](https://github.com/a115/commodities/releases) has them in one zip.
+You don't need Python, or this library, to use these files. [Each release](https://github.com/a115/commodities/releases) has them in one zip. [How to use them](https://github.com/a115/commodities/blob/main/TEST-FILES.md) explains every field, with examples for Excel and Java.
 
 | File | What it is |
 |---|---|

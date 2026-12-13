@@ -26,6 +26,11 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "v$(uv version --short)"
       - run: uv run --locked pytest --doctest-modules src tests
       - run: uv build
+      - name: The tests pass on the built files, installed as a user would
+        run: |
+          for built in dist/*.whl dist/*.tar.gz; do
+            uv run --isolated --no-project --with "$built" --with pytest --with tzdata pytest -q tests
+          done
       # Publishes with an attestation, so anyone can trace the package to this run.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
@@ -44,7 +49,7 @@ jobs:
         run: |
           name="commodities-test-files-${GITHUB_REF_NAME#v}"
           mkdir "$name"
-          cp -r cases vectors LICENSE CHANGELOG.md "$name"
+          cp -r cases vectors TEST-FILES.md LICENSE CHANGELOG.md "$name"
           (cd "$name" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           zip -qr "$name.zip" "$name"
           gh release create "$GITHUB_REF_NAME" "$name.zip" --verify-tag --title "commodities ${GITHUB_REF_NAME#v}" --notes "See the [changelog](https://github.com/a115/commodities/blob/$GITHUB_REF_NAME/CHANGELOG.md)."
