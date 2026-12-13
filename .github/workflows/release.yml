@@ -26,4 +26,25 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "v$(uv version --short)"
       - run: uv run --locked pytest --doctest-modules src tests
       - run: uv build
-      - run: uv publish --trusted-publishing always
+      # Publishes with an attestation, so anyone can trace the package to this run.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  test-files:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Release the test files as one zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="commodities-test-files-${GITHUB_REF_NAME#v}"
+          mkdir "$name"
+          cp -r cases vectors LICENSE CHANGELOG.md "$name"
+          (cd "$name" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          zip -qr "$name.zip" "$name"
+          gh release create "$GITHUB_REF_NAME" "$name.zip" --verify-tag --title "commodities ${GITHUB_REF_NAME#v}" --notes "See the [changelog](https://github.com/a115/commodities/blob/$GITHUB_REF_NAME/CHANGELOG.md)."

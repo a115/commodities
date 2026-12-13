@@ -20,7 +20,7 @@ from decimal import Decimal
 from typing import overload
 from zoneinfo import ZoneInfo
 
-from commodities._checks import require_aware, require_date
+from commodities._checks import require_aware, require_date, require_number
 
 __all__ = [
     "TIMEZONE",
@@ -81,7 +81,8 @@ class GasDay:
         return (self.end - self.start) // dt.timedelta(hours=1)
 
 
-# Each conversion answers in the type it was given: Decimal for Decimal, float for anything else.
+# Each conversion answers in Decimal if it was given a Decimal, and in float if it was given an int or a float.
+# Nothing is rounded: a Decimal division keeps the digits of the caller's decimal context, 28 unless changed.
 
 
 @overload
@@ -90,6 +91,7 @@ def therms_to_mwh(therms: float) -> float: ...
 def therms_to_mwh(therms: Decimal) -> Decimal: ...
 def therms_to_mwh(therms: float | Decimal) -> float | Decimal:
     """An amount of gas in therms, as MWh."""
+    require_number(therms, "therms")
     return therms * MWH_PER_THERM if isinstance(therms, Decimal) else therms * float(MWH_PER_THERM)
 
 
@@ -99,6 +101,7 @@ def mwh_to_therms(mwh: float) -> float: ...
 def mwh_to_therms(mwh: Decimal) -> Decimal: ...
 def mwh_to_therms(mwh: float | Decimal) -> float | Decimal:
     """An amount of gas in MWh, as therms."""
+    require_number(mwh, "mwh")
     return mwh / MWH_PER_THERM if isinstance(mwh, Decimal) else mwh / float(MWH_PER_THERM)
 
 
@@ -112,6 +115,7 @@ def pence_per_therm_to_gbp_per_mwh(price: float | Decimal) -> float | Decimal:
     >>> round(pence_per_therm_to_gbp_per_mwh(Decimal(70)), 2)
     Decimal('23.88')
     """
+    require_number(price, "price")
     return price / 100 / MWH_PER_THERM if isinstance(price, Decimal) else price / 100 / float(MWH_PER_THERM)
 
 
@@ -121,4 +125,5 @@ def gbp_per_mwh_to_pence_per_therm(price: float) -> float: ...
 def gbp_per_mwh_to_pence_per_therm(price: Decimal) -> Decimal: ...
 def gbp_per_mwh_to_pence_per_therm(price: float | Decimal) -> float | Decimal:
     """A gas price in pounds per MWh, as pence per therm."""
+    require_number(price, "price")
     return price * 100 * MWH_PER_THERM if isinstance(price, Decimal) else price * 100 * float(MWH_PER_THERM)

@@ -1,0 +1,78 @@
+{
+ "about": "GB settlement periods, gas days and units. Each answer was worked out from the rule and the calendar, and written here by hand. The library never writes this file.",
+ "clock_changes": "Last Sunday of March and of October, at 01:00 UTC. In 2026: 29 March and 25 October.",
+ "sources": {
+  "settlement_period": "BSC Section X, Annex X-1 (Settlement Day) and Annex X-2 paragraph 4.3 (Settlement Period)",
+  "gas_day": "Uniform Network Code as changed by modification 0461, from 1 October 2015",
+  "therm": "Units of Measurement Regulations 1995, Schedule: 105.505585257348 MJ",
+  "clock_changes": "Summer Time Act 1972, as changed by the Summer Time Order 2002"
+ },
+ "period_count": [
+  {"settlement_date": "2026-01-15", "periods": 48, "why": "an ordinary day"},
+  {"settlement_date": "2026-03-29", "periods": 46, "why": "23 hours: 01:00 to 02:00 local is skipped"},
+  {"settlement_date": "2026-10-25", "periods": 50, "why": "25 hours: 01:00 to 02:00 local happens twice"}
+ ],
+ "period_start_and_end": [
+  {"settlement_date": "2026-01-15", "number": 1, "start": "2026-01-15T00:00:00Z", "end": "2026-01-15T00:30:00Z", "why": "in winter local midnight is midnight UTC"},
+  {"settlement_date": "2026-07-01", "number": 1, "start": "2026-06-30T23:00:00Z", "end": "2026-06-30T23:30:00Z", "why": "in summer local midnight is 23:00 UTC the day before"},
+  {"settlement_date": "2026-07-01", "number": 48, "start": "2026-07-01T22:30:00Z", "end": "2026-07-01T23:00:00Z", "why": "23:30 local"},
+  {"settlement_date": "2026-03-29", "number": 2, "start": "2026-03-29T00:30:00Z", "end": "2026-03-29T01:00:00Z", "why": "the last half hour before the clocks go forward"},
+  {"settlement_date": "2026-03-29", "number": 3, "start": "2026-03-29T01:00:00Z", "end": "2026-03-29T01:30:00Z", "why": "02:00 local: the hour from 01:00 never happens"},
+  {"settlement_date": "2026-03-29", "number": 46, "start": "2026-03-29T22:30:00Z", "end": "2026-03-29T23:00:00Z", "why": "23:30 local, the last of the day"},
+  {"settlement_date": "2026-10-25", "number": 3, "start": "2026-10-25T00:00:00Z", "end": "2026-10-25T00:30:00Z", "why": "01:00 local, the first time"},
+  {"settlement_date": "2026-10-25", "number": 4, "start": "2026-10-25T00:30:00Z", "end": "2026-10-25T01:00:00Z", "why": "01:30 local, the first time"},
+  {"settlement_date": "2026-10-25", "number": 5, "start": "2026-10-25T01:00:00Z", "end": "2026-10-25T01:30:00Z", "why": "01:00 local, the second time"},
+  {"settlement_date": "2026-10-25", "number": 50, "start": "2026-10-25T23:30:00Z", "end": "2026-10-26T00:00:00Z", "why": "23:30 local, the last of the day"},
+  {"settlement_date": "2026-10-26", "number": 1, "start": "2026-10-26T00:00:00Z", "end": "2026-10-26T00:30:00Z", "why": "the next day starts where the long day ends"}
+ ],
+ "period_refused": [
+  {"settlement_date": "2026-03-29", "number": 47, "why": "the short day has 46"},
+  {"settlement_date": "2026-01-15", "number": 49, "why": "an ordinary day has 48"},
+  {"settlement_date": "2026-10-25", "number": 51, "why": "the long day has 50"},
+  {"settlement_date": "2026-01-15", "number": 0, "why": "periods are numbered from 1"}
+ ],
+ "period_containing": [
+  {"instant": "2026-10-25T00:59:59.999999Z", "settlement_date": "2026-10-25", "number": 4, "why": "just before the clocks go back"},
+  {"instant": "2026-10-25T01:00:00Z", "settlement_date": "2026-10-25", "number": 5, "why": "an instant on a boundary belongs to the period that starts there"},
+  {"instant": "2026-10-25T01:00:00+01:00", "settlement_date": "2026-10-25", "number": 3, "why": "01:00 local, the first time"},
+  {"instant": "2026-10-25T01:00:00+00:00", "settlement_date": "2026-10-25", "number": 5, "why": "01:00 local, the second time"},
+  {"instant": "2026-06-30T23:00:00Z", "settlement_date": "2026-07-01", "number": 1, "why": "already the next day in London"}
+ ],
+ "local_time_refused": [
+  {"local_time": "2026-03-29T01:00:00", "timezone": "Europe/London", "why": "the first moment the clocks skip"},
+  {"local_time": "2026-03-29T01:30:00", "timezone": "Europe/London", "why": "the clocks go from 01:00 to 02:00, so this never happens"},
+  {"local_time": "2026-01-15T12:00:00", "timezone": null, "why": "no timezone, so it names no instant"}
+ ],
+ "mw_to_mwh": [
+  {"mw": "1", "periods": 1, "mwh": "0.5", "why": "half an hour"},
+  {"mw": "2", "periods": 46, "mwh": "46", "why": "2 MW for 23 hours"},
+  {"mw": "2", "periods": 50, "mwh": "50", "why": "2 MW for 25 hours"},
+  {"mw": "-10", "periods": 2, "mwh": "-10", "why": "a sale, held as a negative"}
+ ],
+ "gas_day": [
+  {"date": "2015-10-01", "start": "2015-10-01T04:00:00Z", "end": "2015-10-02T04:00:00Z", "hours": 24, "why": "the first gas day to start at 05:00, in summer time"},
+  {"date": "2026-01-15", "start": "2026-01-15T05:00:00Z", "end": "2026-01-16T05:00:00Z", "hours": 24, "why": "05:00 local is 05:00 UTC in winter"},
+  {"date": "2026-03-28", "start": "2026-03-28T05:00:00Z", "end": "2026-03-29T04:00:00Z", "hours": 23, "why": "the clocks go forward on Sunday, inside Saturday's gas day"},
+  {"date": "2026-03-29", "start": "2026-03-29T04:00:00Z", "end": "2026-03-30T04:00:00Z", "hours": 24, "why": "Sunday's gas day starts after the change"},
+  {"date": "2026-10-24", "start": "2026-10-24T04:00:00Z", "end": "2026-10-25T05:00:00Z", "hours": 25, "why": "the clocks go back on Sunday, inside Saturday's gas day"},
+  {"date": "2026-10-25", "start": "2026-10-25T05:00:00Z", "end": "2026-10-26T05:00:00Z", "hours": 24, "why": "Sunday's gas day starts after the change"}
+ ],
+ "gas_day_containing": [
+  {"instant": "2015-10-01T04:00:00Z", "date": "2015-10-01", "why": "05:00 local"},
+  {"instant": "2026-10-25T04:59:59Z", "date": "2026-10-24", "why": "the last second of the long gas day"},
+  {"instant": "2026-10-25T05:00:00Z", "date": "2026-10-25", "why": "the next gas day starts"}
+ ],
+ "gas_day_refused": [
+  {"date": "2015-09-30", "why": "gas days ran from 06:00 until then, and are not covered"},
+  {"instant": "2015-10-01T03:59:59Z", "why": "still the gas day of 30 September 2015"}
+ ],
+ "therms_to_mwh": [
+  {"therms": "1", "mwh": "0.02930710701593", "why": "105.505585257348 MJ divided by 3,600, exact"},
+  {"therms": "100000", "mwh": "2930.710701593", "why": "exact"}
+ ],
+ "pence_per_therm_to_gbp_per_mwh": [
+  {"price": "70", "answer": "23.884991433", "within": "0.000000001", "why": "0.70 divided by 0.02930710701593"},
+  {"price": "-12.5", "answer": "-4.265177042", "within": "0.000000001", "why": "prices can be negative"}
+ ],
+ "number_refused": ["NaN", "Infinity", "-Infinity", "true"]
+}

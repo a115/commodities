@@ -1,6 +1,6 @@
 [project]
 name = "commodities"
-version = "0.1.0"
+version = "0.2.0"
 description = "Commodity market rules as code: settlement periods, gas days and units, each with its source and test vectors. Starts with Great Britain."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,7 +22,7 @@ Homepage = "https://a115.co.uk/"
 Repository = "https://github.com/a115/commodities"
 
 [dependency-groups]
-dev = ["mypy", "pytest", "ruff"]
+dev = ["mypy", "pytest", "ruff", "tzdata"]
 
 [build-system]
 requires = ["uv_build>=0.9,<1"]
@@ -30,6 +30,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
@@ -38,5 +39,11 @@ line-length = 120
 select = ["E", "F", "I", "B", "UP", "DTZ"]
 
 [tool.mypy]
+explicit_package_bases = true
+mypy_path = ["src", "."]
 strict = true
 files = ["src", "tests", "tools"]
+
+[[tool.mypy.overrides]]
+module = "tzdata"
+ignore_missing_imports = true

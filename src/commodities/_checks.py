@@ -1,8 +1,11 @@
-"""Input checks shared by every market. They refuse values that could mean two things."""
+"""Input checks shared by every market. They refuse values that could mean two things, or nothing."""
 
 from __future__ import annotations
 
 import datetime as dt
+import math
+import numbers
+from decimal import Decimal
 
 
 def require_date(value: dt.date, name: str) -> None:
@@ -12,9 +15,22 @@ def require_date(value: dt.date, name: str) -> None:
 
 
 def require_aware(value: dt.datetime, name: str) -> dt.datetime:
-    """The instant in UTC. A time with no timezone is refused: on clock-change days it names two instants or none."""
+    """The instant in UTC. Refuses a time with no timezone, and a local time the clocks skipped."""
     if not isinstance(value, dt.datetime):
         raise TypeError(f"{name} must be a datetime.datetime, not {type(value).__name__}")
     if value.utcoffset() is None:
         raise ValueError(f"{name} has no timezone; attach one, such as datetime.UTC or ZoneInfo('Europe/London')")
-    return value.astimezone(dt.UTC)
+    utc = value.astimezone(dt.UTC)
+    # Python gives a skipped local time an offset without complaint. Going to UTC and back shows it: the clock reads
+    # something else. A repeated local time comes back unchanged, so `fold` still chooses between the two.
+    if utc.astimezone(value.tzinfo).replace(tzinfo=None) != value.replace(tzinfo=None):
+        raise ValueError(f"{name} {value.isoformat()} never happened: the clocks in {value.tzinfo} skipped it")
+    return utc
+
+
+def require_number(value: float | Decimal, name: str) -> None:
+    """Refuses True and False, which Python counts as 1 and 0, and NaN and infinity."""
+    if isinstance(value, bool) or not isinstance(value, (numbers.Real, Decimal)):
+        raise TypeError(f"{name} must be a number, not {type(value).__name__}")
+    if not (value.is_finite() if isinstance(value, Decimal) else math.isfinite(value)):
+        raise ValueError(f"{name} must be a finite number, not {value}")

@@ -1,4 +1,6 @@
 {
+ "written_by": "commodities 0.2.0, with timezone data 2026f",
+ "kind": "generated: these show what the library answers. Answers worked out by hand are in cases/gb.json.",
  "rule": "1 therm = 105.505585257348 MJ exactly. Prices are rounded here to 10 decimal places.",
  "source": "Units of Measurement Regulations 1995, Schedule",
  "therms_to_mwh": [

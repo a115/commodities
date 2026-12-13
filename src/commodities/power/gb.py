@@ -19,7 +19,7 @@ from decimal import Decimal
 from typing import overload
 from zoneinfo import ZoneInfo
 
-from commodities._checks import require_aware, require_date
+from commodities._checks import require_aware, require_date, require_number
 
 __all__ = ["TIMEZONE", "PERIOD_LENGTH", "SettlementPeriod", "settlement_periods", "period_count", "mw_to_mwh"]
 
@@ -95,11 +95,14 @@ def mw_to_mwh(mw: float, periods: int = 1) -> float: ...
 @overload
 def mw_to_mwh(mw: Decimal, periods: int = 1) -> Decimal: ...
 def mw_to_mwh(mw: float | Decimal, periods: int = 1) -> float | Decimal:
-    """The energy a constant rate delivers over a number of settlement periods.
+    """The energy a constant rate delivers over a number of GB settlement periods, each half an hour.
+
+    Only for GB: a market with quarter-hour periods needs its own.
 
     >>> mw_to_mwh(Decimal(2), period_count(dt.date(2026, 3, 29)))
     Decimal('46')
     """
+    require_number(mw, "mw")
     if isinstance(periods, bool) or not isinstance(periods, int) or periods < 0:
         raise ValueError("periods must be a whole number of settlement periods, zero or more")
     return mw * periods / 2

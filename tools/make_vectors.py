@@ -1,18 +1,29 @@
 """Write the test vectors in vectors/. Run it after a rule changes, and read the diff.
 
+The library writes these, so they show a change in its answers. They do not prove the answers right: cases/ and
+tools/check_against_elexon.py do that.
+
 uv run python tools/make_vectors.py
 """
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import json
+import zoneinfo
 from decimal import Decimal
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from commodities.gas.gb import GasDay, pence_per_therm_to_gbp_per_mwh, therms_to_mwh
-from commodities.power.gb import period_count, settlement_periods
+import tzdata
+
+# Use the timezone data pinned in uv.lock, not the machine's, so that everyone writes the same files.
+zoneinfo.reset_tzpath(to=())
+
+from commodities.gas.gb import GasDay, pence_per_therm_to_gbp_per_mwh, therms_to_mwh  # noqa: E402
+from commodities.power.gb import period_count, settlement_periods  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "vectors"
 
@@ -27,6 +38,12 @@ CLOCK_CHANGES = [
     "2027-03-28",
     "2027-10-31",
 ]
+
+
+WRITTEN_BY = {
+    "written_by": f"commodities {version('commodities')}, with timezone data {tzdata.IANA_VERSION}",
+    "kind": "generated: these show what the library answers. Answers worked out by hand are in cases/gb.json.",
+}
 
 
 def z(instant: dt.datetime) -> str:
@@ -84,10 +101,23 @@ def units() -> dict[str, Any]:
     }
 
 
+def write_csv() -> None:
+    """The settlement periods as a flat table, for a spreadsheet or a database."""
+    with (OUT / "gb_settlement_periods.csv").open("w", encoding="utf-8", newline="") as file:
+        out = csv.writer(file, lineterminator="\n")
+        out.writerow(["settlement_date", "settlement_period", "start_utc", "end_utc", "start_local", "utc_offset"])
+        for day in days(0, 1):
+            for p in settlement_periods(day):
+                local = p.start_local
+                offset = int(local.utcoffset() / dt.timedelta(hours=1))  # type: ignore[operator]
+                out.writerow([day, p.number, z(p.start), z(p.end), local.strftime("%Y-%m-%d %H:%M"), offset])
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
+    write_csv()
     for name, build in (("gb_settlement_periods", power), ("gb_gas_days", gas), ("gas_units", units)):
-        text = json.dumps(build(), indent=1)
+        text = json.dumps(WRITTEN_BY | build(), indent=1)
         (OUT / f"{name}.json").write_text(text + "\n", encoding="utf-8")
 
 
