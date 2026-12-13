@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from commodities._checks import require_aware, require_date, require_number
 
-__all__ = ["TIMEZONE", "PERIOD_LENGTH", "SettlementPeriod", "settlement_periods", "period_count", "mw_to_mwh"]
+__all__ = ["PERIOD_LENGTH", "TIMEZONE", "SettlementPeriod", "mw_to_mwh", "period_count", "settlement_periods"]
 
 TIMEZONE = ZoneInfo("Europe/London")
 PERIOD_LENGTH = dt.timedelta(minutes=30)

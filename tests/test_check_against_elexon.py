@@ -49,9 +49,9 @@ def test_the_known_gap_is_allowed_and_nothing_else_that_day() -> None:
     assert check.problems(day, rows(day))  # Elexon has filled the gap: take it off the list
 
 
-@pytest.mark.parametrize("answer, code", [(rows(), 0), (BROKEN["missing"], 1)])
+@pytest.mark.parametrize(("answer", "code"), [(rows(), 0), (BROKEN["missing"], 1)])
 def test_exit_status(monkeypatch: pytest.MonkeyPatch, answer: list[dict[str, Any]], code: int) -> None:
-    monkeypatch.setattr(check, "days_of", lambda year: [DAY])
-    monkeypatch.setattr(check, "published", lambda day: answer)
+    monkeypatch.setattr(check, "days_of", lambda _year: [DAY])
+    monkeypatch.setattr(check, "published", lambda _day: answer)
     monkeypatch.setattr("sys.argv", ["check", "2026", "2026"])
     assert check.main() == code

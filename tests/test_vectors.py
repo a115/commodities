@@ -29,7 +29,7 @@ def test_settlement_periods() -> None:
             assert (period.settlement_date, period.number) == (date, number)
             assert period.end == dt.datetime.fromisoformat(end)
     for bad in data["invalid"]:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="has settlement periods 1 to"):
             SettlementPeriod(dt.date.fromisoformat(bad["settlement_date"]), bad["number"])
 
 

@@ -9,7 +9,11 @@ permissions:
   contents: read
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   publish:
+    needs: tests
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -18,19 +22,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
       - name: The tag is the package version
         run: test "$GITHUB_REF_NAME" = "v$(uv version --short)"
-      - run: uv run --locked pytest --doctest-modules src tests
+      - name: The tagged commit is on main
+        run: git fetch --quiet origin main && git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - run: uv build
-      - name: The tests pass on the built files, installed as a user would
-        run: |
-          for built in dist/*.whl dist/*.tar.gz; do
-            uv run --isolated --no-project --with "$built" --with pytest --with tzdata pytest -q tests
-          done
       # Publishes with an attestation, so anyone can trace the package to this run.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 

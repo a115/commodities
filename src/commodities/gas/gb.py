@@ -23,25 +23,26 @@ from zoneinfo import ZoneInfo
 from commodities._checks import require_aware, require_date, require_number
 
 __all__ = [
-    "TIMEZONE",
     "FIRST_GAS_DAY",
     "MWH_PER_THERM",
+    "TIMEZONE",
     "GasDay",
-    "therms_to_mwh",
+    "gbp_per_mwh_to_pence_per_therm",
     "mwh_to_therms",
     "pence_per_therm_to_gbp_per_mwh",
-    "gbp_per_mwh_to_pence_per_therm",
+    "therms_to_mwh",
 ]
 
 TIMEZONE = ZoneInfo("Europe/London")
 FIRST_GAS_DAY = dt.date(2015, 10, 1)
+STARTS_AT = dt.time(5)
 
 MWH_PER_THERM = Decimal("0.02930710701593")
 """Exact: 105.505585257348 MJ divided by 3,600 MJ per MWh."""
 
 
 def _five_oclock(day: dt.date) -> dt.datetime:
-    return dt.datetime.combine(day, dt.time(5), TIMEZONE).astimezone(dt.UTC)
+    return dt.datetime.combine(day, STARTS_AT, TIMEZONE).astimezone(dt.UTC)
 
 
 @dataclass(frozen=True, order=True, slots=True)
@@ -63,7 +64,7 @@ class GasDay:
     def containing(cls, instant: dt.datetime) -> GasDay:
         """The gas day an instant falls in. The instant a gas day ends belongs to the next one."""
         local = require_aware(instant, "instant").astimezone(TIMEZONE)
-        return cls(local.date() if local.hour >= 5 else local.date() - dt.timedelta(days=1))
+        return cls(local.date() if local.hour >= STARTS_AT.hour else local.date() - dt.timedelta(days=1))
 
     @property
     def start(self) -> dt.datetime:

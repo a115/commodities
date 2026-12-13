@@ -15,7 +15,7 @@ from commodities.power.gb import period_count
 
 
 @pytest.mark.parametrize(
-    "day, start, hours",
+    ("day", "start", "hours"),
     [
         ("2026-01-15", "2026-01-15T05:00:00+00:00", 24),
         ("2026-07-01", "2026-07-01T04:00:00+00:00", 24),
@@ -50,7 +50,7 @@ def test_refusals() -> None:
 
 
 def test_the_therm_is_the_legal_one() -> None:
-    assert MWH_PER_THERM * 3600 == Decimal("105.505585257348")
+    assert Decimal("105.505585257348") == MWH_PER_THERM * 3600
     assert therms_to_mwh(Decimal(1000)) == Decimal("29.30710701593")
 
 
@@ -60,7 +60,7 @@ def test_prices() -> None:
     assert pence_per_therm_to_gbp_per_mwh(100) == pytest.approx(34.1214, abs=1e-4)
 
 
-@pytest.mark.parametrize("value", [Decimal("12.34"), Decimal(0), Decimal("-5"), 12.34, 7])
+@pytest.mark.parametrize("value", [Decimal("12.34"), Decimal(0), Decimal(-5), 12.34, 7])
 def test_each_conversion_undoes_the_other(value: float | Decimal) -> None:
     assert float(mwh_to_therms(therms_to_mwh(value))) == pytest.approx(float(value))
     assert float(gbp_per_mwh_to_pence_per_therm(pence_per_therm_to_gbp_per_mwh(value))) == pytest.approx(float(value))

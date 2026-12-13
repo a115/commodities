@@ -1,13 +1,13 @@
 [project]
 name = "commodities"
-version = "0.3.0"
-description = "Commodity market rules as code: settlement periods, Balancing Mechanism payments, gas days and units, each with its source and test cases. Starts with Great Britain."
+version = "0.4.0"
+description = "The rules of commodity markets, as tested Python code: delivery calendars, units, settlement volumes and payments. Each rule has its source, and test cases for any system. Starting with power and gas in Great Britain."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "A115 Limited" }]
-keywords = ["energy trading", "commodities", "electricity", "natural gas", "settlement period", "Balancing Mechanism", "gas day", "Elexon", "NBP", "ETRM"]
+keywords = ["commodities", "commodity markets", "energy trading", "ETRM", "CTRM", "settlement", "electricity", "natural gas", "settlement period", "Balancing Mechanism", "gas day", "Elexon", "NBP"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -22,7 +22,14 @@ Homepage = "https://a115.co.uk/"
 Repository = "https://github.com/a115/commodities"
 
 [dependency-groups]
-dev = ["mypy", "pytest", "ruff", "tzdata"]
+dev = [
+    "hypothesis>=6.173.2",
+    "mypy",
+    "pytest",
+    "pytest-cov>=7.1.0",
+    "ruff",
+    "tzdata",
+]
 
 [build-system]
 requires = ["uv_build>=0.9,<1"]
@@ -31,17 +38,57 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = ["--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["commodities"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
 
 [tool.ruff]
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "DTZ"]
+# Every rule, so that a new one applies unless someone gives a reason against it here.
+select = ["ALL"]
+ignore = [
+    "COM812", # the formatter owns commas
+    "CPY001", # the licence is one file
+    "D105", # what a magic method does is already known
+    "D203", # each of these three contradicts the docstring style used here
+    "D213",
+    "D401",
+    "EM", # an error says what was wrong where it is raised
+    "TRY003",
+    "TC", # type hints must still resolve when the program runs
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "ANN401", # cases are read from JSON
+    "D100", # a test's name says what it checks
+    "D103",
+    "INP001", # tests are not a package
+    "PLR2004", # the numbers are the test
+    "S101", # a test is made of asserts
+]
+# Scripts: they print, and read from Elexon over https.
+"tools/**" = ["ANN401", "D103", "INP001", "S310", "T201"]
+
+[tool.ruff.lint.pylint]
+max-args = 6 # all given by name
 
 [tool.mypy]
 explicit_package_bases = true
 mypy_path = ["src", "."]
 strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "truthy-bool", "possibly-undefined"]
 files = ["src", "tests", "tools"]
 
 [[tool.mypy.overrides]]
