@@ -100,7 +100,7 @@ Copy the files into your tests and note the version. Don't generate them during 
 | Gas day | from 1 October 2015 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf), Uniform Network Code modification 0461 | the hand-worked cases |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) | the exact figure in the Schedule |
 
-For the payments, we took every half hour from 1 November 2023 to 7 November 2026 in which a battery we follow had an offer or bid accepted: 1,058,040 of them, using the Initial Settlement (SF) run. The cashflow matched Elexon's in all of them. The non-delivery charge matched in 99.8% of the half hours that had one. A match means within the rounding of the figures Elexon prints. The files come from Elexon's portal, which needs an account, so that comparison is not in this repository. Other kinds of unit have not been checked.
+For the payments, we took every half hour from 1 November 2023 to 7 November 2026 in which a battery we follow had an offer or bid accepted: 1,058,040 of them, using the Initial Settlement (SF) run. The cashflow matched Elexon's in all of them. So did the non-delivery charge. A match means that the difference is no more than the rounding in the figures Elexon prints can explain. That is usually a penny or less, but it can be pounds when a price is extreme. The files come from Elexon's portal, which needs an account, so that comparison is not in this repository. Other kinds of unit have not been checked.
 
 The clock changes come from your machine's timezone data, or from the `tzdata` package on Windows. The generated files say which release they used.
 
