@@ -1,33 +1,121 @@
-"""What the Balancing Mechanism pays a generator, a battery or any other BM Unit, for one settlement period.
+"""What the Balancing Mechanism accepts from a power station, a battery or any other BM Unit, and what it pays.
 
-Two amounts, from the Balancing and Settlement Code, Section T:
+For one settlement period, from the Balancing and Settlement Code, Section T:
 
+- the accepted volumes (3.1 to 3.9): how much of each offer and bid the instructions took, from the unit's plan;
 - the cashflow (3.10 and 3.11): each accepted volume, times its price, times the transmission loss multiplier;
 - the non-delivery charge (4.8): what is taken back when the meter shows less than was expected.
 
 The net is the cashflow less the charge.
 
-The text of 3.10, 3.11 and 4.8 was read in version 47.0, in force from 29 October 2026. Earlier versions also counted
-Replacement Reserve. This library leaves it out, so it does not cover a unit in a period where it had any.
+The text was read in version 47.0, in force from 29 October 2026. Earlier versions also counted Replacement Reserve.
+This library leaves it out, so it does not cover a unit in a period where it had any.
 
-You supply the accepted volumes, prices, expected and metered volumes, and loss multiplier. They are in Elexon's
-settlement files.
-Amounts are Decimal, in pounds, and not rounded. Volumes are in MWh.
+Elexon publishes the plans, offers, bids and instructions. The expected and metered volumes and the loss multiplier are
+in its settlement files. Amounts are Decimal, in pounds, and not rounded. Volumes are in MWh.
 
-Source: https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges
+Sources: https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges
+and, for how instructions are numbered, paragraph 5.3.1 of
+https://bscdocs.elexon.co.uk/bsc/bsc-section-q-balancing-mechanism-activities
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import datetime as dt
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
+from itertools import combinations, pairwise
 
-from commodities._checks import require_decimal
+from commodities._checks import require_aware, require_decimal
+from commodities.power.gb import SettlementPeriod
 
-__all__ = ["AcceptedPair", "NonDelivery", "NonDeliveryLine", "cashflow", "non_delivery"]
+__all__ = [
+    "Acceptance",
+    "AcceptedLine",
+    "AcceptedPair",
+    "AcceptedVolumes",
+    "BidOffer",
+    "NonDelivery",
+    "NonDeliveryLine",
+    "Ramp",
+    "accepted_volumes",
+    "cashflow",
+    "non_delivery",
+]
 
 ZERO = Decimal(0)
+
+
+def _require_int(value: int, name: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{name} must be an int, not {type(value).__name__}")
+
+
+@dataclass(frozen=True, slots=True)
+class Ramp:
+    """A straight line from one level to another: one row of Elexon's physical notifications or acceptances."""
+
+    start: dt.datetime
+    end: dt.datetime
+    start_mw: Decimal
+    end_mw: Decimal
+
+    def __post_init__(self) -> None:
+        # In UTC, because Python ignores a clock change when it subtracts two times in the same timezone.
+        object.__setattr__(self, "start", require_aware(self.start, "start"))
+        object.__setattr__(self, "end", require_aware(self.end, "end"))
+        if self.start >= self.end:
+            raise ValueError(f"a ramp must end after it starts, not {self.start} to {self.end}")
+        require_decimal(self.start_mw, "start_mw")
+        require_decimal(self.end_mw, "end_mw")
+
+
+@dataclass(frozen=True, slots=True)
+class BidOffer:
+    """One bid-offer pair as the unit submitted it: how far it will move from its plan, and its two prices.
+
+    Pairs 1, 2, 3 and up stack above the plan, so their MW is zero or more. Pairs -1, -2, -3 and down stack below it, so
+    theirs is zero or less. Elexon's files use the same signs.
+    """
+
+    number: int
+    mw: Decimal
+    offer_price: Decimal
+    bid_price: Decimal
+
+    def __post_init__(self) -> None:
+        _require_int(self.number, "number")
+        for name in ("mw", "offer_price", "bid_price"):
+            require_decimal(getattr(self, name), name)
+        if self.number == 0:
+            raise ValueError("pairs are numbered from 1 up and from -1 down; there is no pair 0")
+        if self.mw * self.number < 0:
+            raise ValueError(f"pair {self.number} and its MW must have the same sign, not {self.mw}")
+
+
+@dataclass(frozen=True, slots=True)
+class Acceptance:
+    """One instruction to the unit: its number, and the levels the unit must follow."""
+
+    number: int
+    ramps: tuple[Ramp, ...]
+
+    def __post_init__(self) -> None:
+        _require_int(self.number, "number")
+        object.__setattr__(self, "ramps", _in_order(self.ramps, f"acceptance {self.number}"))
+
+
+@dataclass(frozen=True, slots=True)
+class AcceptedLine:
+    """What one acceptance took from one pair, in MWh."""
+
+    acceptance: int
+    pair: int
+    offer_volume: Decimal
+    bid_volume: Decimal
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,14 +133,21 @@ class AcceptedPair:
     bid_volume: Decimal = ZERO
 
     def __post_init__(self) -> None:
-        if isinstance(self.number, bool) or not isinstance(self.number, int):
-            raise TypeError(f"number must be an int, not {type(self.number).__name__}")
+        _require_int(self.number, "number")
         for name in ("offer_price", "offer_volume", "bid_price", "bid_volume"):
             require_decimal(getattr(self, name), name)
         if self.offer_volume < 0:
             raise ValueError(f"pair {self.number}: an accepted offer volume is zero or more, not {self.offer_volume}")
         if self.bid_volume > 0:
             raise ValueError(f"pair {self.number}: an accepted bid volume is zero or less, not {self.bid_volume}")
+
+
+@dataclass(frozen=True, slots=True)
+class AcceptedVolumes:
+    """The volumes accepted in one settlement period: per pair, ready for `cashflow`, and per acceptance and pair."""
+
+    pairs: tuple[AcceptedPair, ...]
+    lines: tuple[AcceptedLine, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +183,161 @@ def _checked(pairs: Iterable[AcceptedPair], loss_multiplier: Decimal) -> tuple[A
     if len(set(numbers)) != len(numbers):
         raise ValueError(f"each pair must appear once, not {sorted(numbers)}")
     return pairs
+
+
+def _in_order(ramps: Iterable[Ramp], name: str) -> tuple[Ramp, ...]:
+    """The ramps by time. Elexon's files often repeat a row, which does no harm. A gap or an overlap does."""
+    ordered = tuple(sorted(set(ramps), key=lambda ramp: ramp.start))
+    if not ordered:
+        raise ValueError(f"{name} has no ramps")
+    for one, two in pairwise(ordered):
+        if one.end != two.start:
+            raise ValueError(f"{name} has {'a gap' if one.end < two.start else 'an overlap'} at {one.end}")
+    return ordered
+
+
+# A straight line over a stretch of time: its level at the start and at the end.
+_Line = tuple[Fraction, Fraction]
+
+
+def _line(ramps: Sequence[Ramp], start: dt.datetime, end: dt.datetime) -> _Line | None:
+    """The ramps between two times that no ramp starts or ends between, or None where there are none."""
+    for ramp in ramps:
+        if ramp.start <= start and end <= ramp.end:
+            first, rise = Fraction(ramp.start_mw), Fraction(ramp.end_mw) - Fraction(ramp.start_mw)
+            length = ramp.end - ramp.start
+            return first + rise * _share(start - ramp.start, length), first + rise * _share(end - ramp.start, length)
+    return None
+
+
+def _share(part: dt.timedelta, whole: dt.timedelta) -> Fraction:
+    tick = dt.timedelta.resolution
+    return Fraction(part // tick, whole // tick)
+
+
+def _crossings(lines: Iterable[_Line]) -> list[Fraction]:
+    """Where any two of the lines cross, as shares of the stretch, with its two ends."""
+    cuts = {Fraction(0), Fraction(1)}
+    for one, two in combinations(set(lines), 2):
+        before, after = one[0] - two[0], one[1] - two[1]
+        if before * after < 0:
+            cuts.add(before / (before - after))
+    return sorted(cuts)
+
+
+def _side(pairs: Iterable[BidOffer], side: int) -> list[tuple[int, Fraction]]:
+    """The pairs above the plan (side 1) or below it (-1), nearest first, each with how far it reaches from the plan."""
+    reach, out = Fraction(0), []
+    for pair in sorted((pair for pair in pairs if pair.number * side > 0), key=lambda pair: abs(pair.number)):
+        reach += Fraction(pair.mw)
+        out.append((pair.number, reach))
+    return out
+
+
+def _slices(
+    plan: Fraction, sides: Iterable[tuple[int, list[tuple[int, Fraction]]]], levels: Sequence[Fraction]
+) -> list[tuple[int, Fraction, Fraction]]:
+    """Each pair's slice of MW at one moment: its number, bottom and top (3.4A, 3.4B and 3.5)."""
+    slices = []
+    for side, reaches in sides:
+        near = plan
+        tops = [(number, plan + reach) for number, reach in reaches]
+        far = max([*levels, tops[-1][1] if tops else plan], key=lambda level: level * side)
+        if tops and plan * side >= 0:
+            tops[-1] = (tops[-1][0], far)  # the last pair stretches to cover every instruction
+        else:
+            tops.append(((tops[-1][0] if tops else 0) + side, far))  # a pair nobody submitted, priced at zero
+        for number, top in tops:
+            slices.append((number, min(near, top), max(near, top)))
+            near = top
+    return slices
+
+
+def accepted_volumes(
+    period: SettlementPeriod, *, plan: Iterable[Ramp], pairs: Iterable[BidOffer], acceptances: Iterable[Acceptance]
+) -> AcceptedVolumes:
+    """How much of each bid-offer pair was accepted in the period, from data Elexon publishes for everyone (3.1 to 3.9).
+
+    - `plan`: the unit's final physical notification. It must cover the whole period.
+    - `pairs`: the bid-offer pairs it submitted for the period.
+    - `acceptances`: every instruction with a level in the period, including those issued in an earlier one.
+
+    Each instruction is measured against the one before it, and the first against the plan. So undoing a bid counts as
+    an offer on the same pair, and both are paid. The order is the order of their numbers. The numbers should follow the
+    time of issue, but now and then two are the wrong way round, and Elexon still goes by the number.
+
+    >>> from datetime import date
+    >>> period = SettlementPeriod(date(2026, 12, 1), 20)
+    >>> half_hour = lambda mw: (Ramp(period.start, period.end, Decimal(mw), Decimal(mw)),)
+    >>> accepted_volumes(
+    ...     period,
+    ...     plan=half_hour(0),
+    ...     pairs=[BidOffer(1, mw=Decimal(50), offer_price=Decimal(90), bid_price=Decimal(70))],
+    ...     acceptances=[Acceptance(1, half_hour(20))],
+    ... ).pairs[0].offer_volume
+    Decimal('10')
+    """
+    plan = _in_order(plan, "the plan")
+    if plan[0].start > period.start or plan[-1].end < period.end:
+        raise ValueError(f"the plan must cover the whole period, {period.start} to {period.end}")
+    pairs = tuple(sorted(pairs, key=lambda pair: pair.number))
+    issued = sorted(acceptances, key=lambda acceptance: acceptance.number)
+    for name, numbers in (("pair", [p.number for p in pairs]), ("acceptance", [a.number for a in issued])):
+        if len(set(numbers)) != len(numbers):
+            raise ValueError(f"each {name} must appear once, not {sorted(numbers)}")
+
+    times = {period.start, period.end}
+    for ramp in (*plan, *(ramp for acceptance in issued for ramp in acceptance.ramps)):
+        times.update(time for time in (ramp.start, ramp.end) if period.start < time < period.end)
+
+    sides = [(side, _side(pairs, side)) for side in (1, -1)]
+    offers: defaultdict[tuple[int, int], Fraction] = defaultdict(Fraction)
+    bids: defaultdict[tuple[int, int], Fraction] = defaultdict(Fraction)
+    for start, end in pairwise(sorted(times)):
+        planned = _line(plan, start, end)
+        assert planned is not None
+        # Where an instruction says nothing, the one before it still holds.
+        path = [planned]
+        for acceptance in issued:
+            path.append(_line(acceptance.ramps, start, end) or path[-1])
+        edges = [(planned[0] + reach, planned[1] + reach) for _, reaches in sides for _, reach in reaches]
+        # Between two cuts no line crosses another, so every slice is straight and its middle is its average.
+        for a, b in pairwise(_crossings([*path, *edges, (Fraction(0), Fraction(0))])):
+            levels = [first + (last - first) * (a + b) / 2 for first, last in path]
+            hours = (b - a) * _share(end - start, dt.timedelta(hours=1))
+            for number, bottom, top in _slices(levels[0], sides, levels):
+                for acceptance, (before, after) in zip(issued, pairwise(levels), strict=True):
+                    moved = (min(max(after, bottom), top) - min(max(before, bottom), top)) * hours
+                    if moved:
+                        (offers if moved > 0 else bids)[acceptance.number, number] += moved
+
+    lines = tuple(
+        AcceptedLine(acceptance, pair, _decimal(offers[acceptance, pair]), _decimal(bids[acceptance, pair]))
+        for acceptance in (acceptance.number for acceptance in issued)
+        for pair in sorted({pair for number, pair in {**offers, **bids} if number == acceptance})
+    )
+
+    def total(side: dict[tuple[int, int], Fraction], pair: int) -> Decimal:
+        return _decimal(sum((volume for (_, number), volume in side.items() if number == pair), Fraction(0)))
+
+    submitted = {pair.number: pair for pair in pairs}
+    return AcceptedVolumes(
+        tuple(
+            AcceptedPair(
+                number,
+                offer_price=submitted[number].offer_price if number in submitted else ZERO,
+                offer_volume=total(offers, number),
+                bid_price=submitted[number].bid_price if number in submitted else ZERO,
+                bid_volume=total(bids, number),
+            )
+            for number in sorted({*submitted, *(line.pair for line in lines)})
+        ),
+        lines,
+    )
+
+
+def _decimal(value: Fraction) -> Decimal:
+    return Decimal(value.numerator) / value.denominator
 
 
 def cashflow(pairs: Iterable[AcceptedPair], *, loss_multiplier: Decimal) -> Decimal:

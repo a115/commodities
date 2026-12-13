@@ -1,5 +1,16 @@
 # Changes
 
+## 0.4.0, unreleased
+
+New in `commodities.power.gb.balancing`: `accepted_volumes`, from Section T, paragraphs 3.1 to 3.9. It takes a unit's plan, its bid-offer pairs and the instructions it was given, all of which Elexon publishes, and works out how much of each offer and bid was accepted. The result goes straight into `cashflow`.
+
+- 17 hand-worked cases and 13 that must be refused in `cases/gb.json`, and nine more planted mistakes that the cases must catch.
+- `tools/check_accepted_volumes.py` compares the answers with Elexon's published volumes for every unit on any day.
+
+It does not cover Replacement Reserve, which left the rules on 29 October 2026. It works from the instructions you give it, so it can't tell if one is missing. It says what was instructed, not what was delivered. It is not certified or endorsed by Elexon.
+
+Existing functions have not changed.
+
 ## 0.3.0, 13 December 2026
 
 New: `commodities.power.gb.balancing`, from Section T of the Balancing and Settlement Code.

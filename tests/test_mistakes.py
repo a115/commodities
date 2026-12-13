@@ -1,8 +1,9 @@
-"""Plausible mistakes in the payment rules, each put in on purpose. The hand-worked cases must catch every one.
+"""Plausible mistakes in the Balancing Mechanism rules, put in on purpose. The hand-worked cases must catch them all.
 
 An independent review found that the first cases let some of these through. This keeps that from happening again.
 """
 
+import datetime as dt
 import json
 import sys
 from decimal import Decimal
@@ -12,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from commodities.power.gb import balancing
+from commodities.power.gb import SettlementPeriod, balancing
 
 ROOT = Path(__file__).resolve().parent.parent
-CASES = json.loads((ROOT / "cases" / "gb.json").read_text(encoding="utf-8"))["balancing"]
+CASES = json.loads((ROOT / "cases" / "gb.json").read_text(encoding="utf-8"))
 SOURCE = Path(balancing.__file__).read_text(encoding="utf-8")
 
 # What the mistake is: the code to replace, and what to put there instead.
@@ -32,13 +33,58 @@ MISTAKES = {
     "no limit at the accepted offers": [
         ("min(max(shortfall, ZERO), sum((pair.offer_volume for pair in pairs), ZERO))", "max(shortfall, ZERO)")
     ],
+    "instructions in the order they arrive": [
+        ("sorted(acceptances, key=lambda acceptance: acceptance.number)", "list(acceptances)")
+    ],
+    "each instruction measured from the plan": [
+        ("zip(issued, pairwise(levels), strict=True)", "zip(issued, ((levels[0], x) for x in levels[1:]), strict=True)")
+    ],
+    "back to the plan when an instruction ends": [("or path[-1])", "or planned)")],
+    "the last pair always stretches": [("if tops and plan * side >= 0:", "if tops:")],
+    "the last pair never stretches": [("if tops and plan * side >= 0:", "if False:")],
+    "lines that cross treated as if they did not": [("if before * after < 0:", "if False:")],
+    "ramps as steps": [("Fraction(ramp.end_mw) - Fraction(ramp.start_mw)", "Fraction(0)")],
+    "pairs side by side, not stacked": [("reach += Fraction(pair.mw)", "reach = Fraction(pair.mw)")],
+    "a new pair at the price of the last one": [
+        (
+            "offer_price=submitted[number].offer_price if number in submitted else ZERO",
+            "offer_price=pairs[-1].offer_price",
+        )
+    ],
 }
+
+
+PERIOD = SettlementPeriod(dt.date(2026, 12, 1), 20)
+
+
+def volumes(module: Any, case: Any) -> Any:
+    """What a version of the rules says was accepted, and what a new pair would be paid."""
+
+    def at(minute: int) -> dt.datetime:
+        return PERIOD.start + dt.timedelta(minutes=minute)
+
+    def ramps(rows: Any) -> tuple[Any, ...]:
+        return tuple(module.Ramp(at(a), at(b), Decimal(x), Decimal(y)) for a, b, x, y in rows)
+
+    result = module.accepted_volumes(
+        PERIOD,
+        plan=ramps(case["plan"]),
+        pairs=[module.BidOffer(p["number"], Decimal(p["mw"]), Decimal(90), Decimal(70)) for p in case["pairs"]],
+        acceptances=[module.Acceptance(a["number"], ramps(a["ramps"])) for a in case["acceptances"]],
+    )
+    submitted = {pair["number"] for pair in case["pairs"]}
+    prices = {pair.offer_price for pair in result.pairs if pair.number not in submitted}
+    return [(x.acceptance, x.pair, x.offer_volume + x.bid_volume) for x in result.lines], prices <= {Decimal(0)}
 
 
 def failures(module: Any) -> list[str]:
     """The cases that a version of the rules gets wrong."""
     wrong = []
-    for case in CASES:
+    for case in CASES["accepted_volumes"]:
+        answer = [(x["acceptance"], x["pair"], Decimal(x["volume"])) for x in case["accepted"]]
+        if volumes(module, case) != (answer, True):
+            wrong.append(case["why"])
+    for case in CASES["balancing"]:
         pairs = [
             module.AcceptedPair(p["number"], **{k: Decimal(v) for k, v in p.items() if k != "number"})
             for p in case["pairs"]

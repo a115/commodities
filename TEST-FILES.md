@@ -26,6 +26,8 @@ An end is never part of the period: the next one starts there.
 | `period_refused` | `settlement_date`, `number` | an error |
 | `local_time_refused` | `local_time`, `timezone` (`null` means none) | an error |
 | `mw_to_mwh` | `mw`, half-hour `periods` | `mwh` |
+| `accepted_volumes` | `plan`, `pairs`, `acceptances` (below) | `accepted`: the MWh each acceptance took from each pair, by acceptance number and then pair. Above zero is an offer, below zero a bid. A pair that was not submitted is priced at zero |
+| `accepted_volumes_refused` | the same | an error |
 | `balancing` | `pairs`, volumes, system prices, `loss_multiplier` | `cashflow`; `undelivered`, in order, or left out where the Code doesn't settle the order; `charge` |
 | `balancing_refused` | `pairs`, `loss_multiplier` | an error |
 | `gas_day` | `date` | `start`, `end`, `hours` |
@@ -34,6 +36,8 @@ An end is never part of the period: the next one starts there.
 | `therms_to_mwh` | `therms` | `mwh` |
 | `pence_per_therm_to_gbp_per_mwh` | `price` | `answer`, give or take `within` |
 | `number_refused` | any conversion, given this value | an error |
+
+In the two `accepted_volumes` lists, every time is in minutes from the start of a half-hour settlement period. A row of `plan` or `ramps` is `[start, end, MW at the start, MW at the end]`, with a straight line between. `mw` is the size of the pair, below zero for pairs -1, -2 and down. Instructions apply in the order of their numbers, not the order of the list.
 
 ## vectors/gb_settlement_periods.csv
 
