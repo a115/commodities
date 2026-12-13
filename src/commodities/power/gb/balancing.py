@@ -25,7 +25,7 @@ import datetime as dt
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Context, Decimal
 from fractions import Fraction
 from itertools import combinations, pairwise
 
@@ -78,7 +78,7 @@ class BidOffer:
     """One bid-offer pair as the unit submitted it: how far it will move from its plan, and its two prices.
 
     Pairs 1, 2, 3 and up stack above the plan, so their MW is zero or more. Pairs -1, -2, -3 and down stack below it, so
-    theirs is zero or less. Elexon's files use the same signs.
+    theirs is zero or less. Elexon's files use the same signs. The offer price can't be below the bid price.
     """
 
     number: int
@@ -94,6 +94,10 @@ class BidOffer:
             raise ValueError("pairs are numbered from 1 up and from -1 down; there is no pair 0")
         if self.mw * self.number < 0:
             raise ValueError(f"pair {self.number} and its MW must have the same sign, not {self.mw}")
+        if self.offer_price < self.bid_price:
+            raise ValueError(
+                f"pair {self.number}: the offer price, {self.offer_price}, is below the bid price, {self.bid_price}"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,7 +232,12 @@ def _crossings(lines: Iterable[_Line]) -> list[Fraction]:
 def _side(pairs: Iterable[BidOffer], side: int) -> list[tuple[int, Fraction]]:
     """The pairs above the plan (side 1) or below it (-1), nearest first, each with how far it reaches from the plan."""
     reach, out = Fraction(0), []
-    for pair in sorted((pair for pair in pairs if pair.number * side > 0), key=lambda pair: abs(pair.number)):
+    ordered = sorted((pair for pair in pairs if pair.number * side > 0), key=lambda pair: abs(pair.number))
+    for place, pair in enumerate(ordered, start=1):
+        if pair.number != place * side:
+            raise ValueError(
+                f"pair {place * side} is missing: there is a pair {pair.number}, and they count from {side}"
+            )
         reach += Fraction(pair.mw)
         out.append((pair.number, reach))
     return out
@@ -263,8 +272,14 @@ def accepted_volumes(
     - `acceptances`: every instruction with a level in the period, including those issued in an earlier one.
 
     Each instruction is measured against the one before it, and the first against the plan. So undoing a bid counts as
-    an offer on the same pair, and both are paid. The order is the order of their numbers. The numbers should follow the
-    time of issue, but now and then two are the wrong way round, and Elexon still goes by the number.
+    an offer on the same pair, and both are paid. One instruction can take both an offer and a bid from the same pair.
+
+    Instructions apply in the order of their numbers. The Code says the order of their times (3.6.1), and the numbers
+    should follow the times (Section Q, 5.3.1). Now and then two are the wrong way round, and Elexon's published volumes
+    then follow the numbers.
+
+    The Code fills in a plan with missing values, with zero if it has to (3.2). This refuses one, because a final plan
+    covers the whole period, so a missing value means a missing row.
 
     >>> from datetime import date
     >>> period = SettlementPeriod(date(2026, 12, 1), 20)
@@ -337,7 +352,7 @@ def accepted_volumes(
 
 
 def _decimal(value: Fraction) -> Decimal:
-    return Decimal(value.numerator) / value.denominator
+    return Context(prec=28).divide(Decimal(value.numerator), Decimal(value.denominator))
 
 
 def cashflow(pairs: Iterable[AcceptedPair], *, loss_multiplier: Decimal) -> Decimal:

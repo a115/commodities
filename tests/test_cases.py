@@ -3,7 +3,7 @@
 import datetime as dt
 import json
 from collections.abc import Callable
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -20,6 +20,7 @@ from commodities.gas.gb import (
 from commodities.power.gb import SettlementPeriod, mw_to_mwh, period_count
 from commodities.power.gb.balancing import (
     Acceptance,
+    AcceptedLine,
     AcceptedPair,
     AcceptedVolumes,
     BidOffer,
@@ -75,7 +76,9 @@ def test_mw_to_mwh(case: Any) -> None:
     assert mw_to_mwh(Decimal(case["mw"]), case["periods"]) == Decimal(case["mwh"])
 
 
-OFFER, BID = Decimal(90), Decimal(70)
+def prices(pair: int) -> tuple[Decimal, Decimal]:
+    """An offer price and a bid price that no other pair has."""
+    return Decimal(90 + pair), Decimal(70 + pair)
 
 
 def volumes(case: Any, period: SettlementPeriod, zone: dt.tzinfo = dt.UTC) -> AcceptedVolumes:
@@ -88,7 +91,7 @@ def volumes(case: Any, period: SettlementPeriod, zone: dt.tzinfo = dt.UTC) -> Ac
     return accepted_volumes(
         period,
         plan=ramps(case["plan"]),
-        pairs=[BidOffer(p["number"], Decimal(p["mw"]), OFFER, BID) for p in case["pairs"]],
+        pairs=[BidOffer(p["number"], Decimal(p["mw"]), *prices(p["number"])) for p in case["pairs"]],
         acceptances=[Acceptance(a["number"], ramps(a["ramps"])) for a in case["acceptances"]],
     )
 
@@ -105,23 +108,37 @@ CLOCKS_GO_FORWARD = SettlementPeriod(date("2026-03-29"), 2)
 @pytest.mark.parametrize("zone", [dt.UTC, ZoneInfo("Europe/London")])
 def test_accepted_volumes(case: Any, period: SettlementPeriod, zone: dt.tzinfo) -> None:
     result = volumes(case, period, zone)
-    lines = [(line.acceptance, line.pair, line.offer_volume + line.bid_volume) for line in result.lines]
-    assert lines == [(x["acceptance"], x["pair"], Decimal(x["volume"])) for x in case["accepted"]]
-    assert all(line.offer_volume >= 0 >= line.bid_volume for line in result.lines)
+    assert list(result.lines) == [
+        AcceptedLine(x["acceptance"], x["pair"], Decimal(x["offer"]), Decimal(x["bid"])) for x in case["accepted"]
+    ]
 
     submitted = {pair["number"] for pair in case["pairs"]}
     assert [pair.number for pair in result.pairs] == sorted(submitted | {x["pair"] for x in case["accepted"]})
     for pair in result.pairs:
-        mine = [Decimal(x["volume"]) for x in case["accepted"] if x["pair"] == pair.number]
-        assert pair.offer_volume == sum(volume for volume in mine if volume > 0)
-        assert pair.bid_volume == sum(volume for volume in mine if volume < 0)
-        assert (pair.offer_price, pair.bid_price) == ((OFFER, BID) if pair.number in submitted else (0, 0))
+        mine = [x for x in case["accepted"] if x["pair"] == pair.number]
+        assert pair.offer_volume == sum(Decimal(x["offer"]) for x in mine)
+        assert pair.bid_volume == sum(Decimal(x["bid"]) for x in mine)
+        assert (pair.offer_price, pair.bid_price) == (prices(pair.number) if pair.number in submitted else (0, 0))
 
 
 @cases("accepted_volumes_refused")
 def test_accepted_volumes_refused(case: Any) -> None:
     with pytest.raises(ValueError):
         volumes(case, ORDINARY)
+
+
+def test_an_offer_price_below_the_bid_price_is_refused() -> None:
+    with pytest.raises(ValueError, match="below the bid price"):
+        BidOffer(1, mw=Decimal(50), offer_price=Decimal(70), bid_price=Decimal(90))
+
+
+def test_accepted_volumes_ignore_the_callers_decimal_context() -> None:
+    start, end = ORDINARY.start, ORDINARY.end
+    plan = [Ramp(start, end, Decimal(0), Decimal(0))]
+    ramps = (Ramp(start, start + dt.timedelta(minutes=1), Decimal(20), Decimal(20)),)
+    with localcontext(prec=6):
+        line = accepted_volumes(ORDINARY, plan=plan, pairs=[], acceptances=[Acceptance(1, ramps)]).lines[0]
+    assert str(line.offer_volume) == "0.3333333333333333333333333333"
 
 
 def accepted(case: Any) -> list[AcceptedPair]:

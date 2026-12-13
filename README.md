@@ -68,9 +68,9 @@ accepted = accepted_volumes(
 cashflow(accepted.pairs, loss_multiplier=D(1))  # Decimal('1537.50')
 ```
 
-Elexon publishes everything this needs, with no account: the plans (PN), the offers and bids (BOD) and the instructions (BOALF), all from its [Insights service](https://bmrs.elexon.co.uk/). [`tools/check_accepted_volumes.py`](https://github.com/a115/commodities/blob/main/tools/check_accepted_volumes.py) shows how to turn its rows into these values, for every unit on any day.
+Elexon publishes everything this needs, with no account: the plans (PN), the offers and bids (BOD) and the instructions (BOALF), all from its [Insights service](https://bmrs.elexon.co.uk/). [`tools/check_accepted_volumes.py`](https://github.com/a115/commodities/blob/main/tools/check_accepted_volumes.py) shows how to turn its rows into these values, for every unit that had an instruction on any day.
 
-Give it every instruction with a level in the period, including any issued before it. It can't know about one you leave out. Instructions are taken in the order of their numbers. `accepted.lines` has the volume each instruction took from each pair.
+Give it every instruction with a level in the period, including any issued before it. It can't know about one you leave out. Instructions apply in the order of their numbers. `accepted.lines` has the volume each instruction took from each pair.
 
 ## What it pays, and what is taken back
 
@@ -114,7 +114,8 @@ A wrong answer in a trading system often starts as a value that could mean two t
 - a gas day before 1 October 2015, when gas days ran from 06:00;
 - NaN, infinity, `True` or `False` where a number belongs;
 - a `float` in a payment, because pounds and pence need `Decimal`;
-- a plan that is missing or has a gap, because a missing plan is not a plan of zero.
+- a plan with a gap, or none at all. The Code would fill it in, with zero if it had to, but a final plan covers the whole period, so a row has been lost;
+- offers and bids with a number missing, such as pairs 1 and 3 without 2.
 
 When the clocks go back, an hour of local time happens twice. Python's `fold` says which one you mean, and the first is the default. If your data can hold that hour, store UTC.
 
@@ -142,7 +143,7 @@ Copy the files into your tests and note the version. Don't generate them during 
 | Gas day | from 1 October 2015 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf), Uniform Network Code modification 0461 | the hand-worked cases |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) | the exact figure in the Schedule |
 
-For the accepted volumes, we took every half hour in which any unit had an instruction, on 42 days from May to November 2026: 157,598 of them, counting each unit separately. They cover gas, biomass and hydro power stations, wind farms, batteries and groups of small sites. Every one matched the volumes Elexon publishes, for each instruction and each pair, to within 0.001 MWh. None was left out. The first version got one wrong: two instructions were numbered in the opposite order to their times, and we had gone by the time. With that fixed we ran three more days, 29 March, 3 December and 7 December 2026, and all 13,011 matched. You can repeat any day yourself, with no account:
+For the accepted volumes, we took every half hour in which any unit had an instruction, on 42 days from May to November 2026: 157,598 of them, counting each unit separately. They cover gas, biomass and hydro power stations, wind farms, batteries and groups of small sites. After one fix, every one matched the volumes Elexon publishes, for each instruction and each pair, to within 0.001 MWh. None was left out. The fix was for two instructions numbered in the opposite order to their times. The Code says to go by the time, and we did, but Elexon's volumes follow the number. We then ran three more days, 29 March, 3 December and 7 December 2026, and all 13,011 matched. You can repeat any day yourself, with no account:
 
 ```
 uv run python tools/check_accepted_volumes.py 2026-12-07

@@ -6,6 +6,7 @@ An independent review found that the first cases let some of these through. This
 import datetime as dt
 import json
 import sys
+from contextlib import suppress
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
@@ -45,6 +46,45 @@ MISTAKES = {
     "lines that cross treated as if they did not": [("if before * after < 0:", "if False:")],
     "ramps as steps": [("Fraction(ramp.end_mw) - Fraction(ramp.start_mw)", "Fraction(0)")],
     "pairs side by side, not stacked": [("reach += Fraction(pair.mw)", "reach = Fraction(pair.mw)")],
+    "an offer and a bid on one pair netted off": [
+        (
+            "_decimal(offers[acceptance, pair]), _decimal(bids[acceptance, pair])",
+            "*_net(offers, bids, acceptance, pair)",
+        ),
+        (
+            "def _decimal(",
+            """def _net(offers, bids, *key):
+    both = offers[key] + bids[key]
+    return _decimal(max(both, Fraction(0))), _decimal(min(both, Fraction(0)))
+
+
+def _decimal(""",
+        ),
+    ],
+    "the plan crossing zero ignored": [("[*path, *edges, (Fraction(0), Fraction(0))]", "[*path, *edges]")],
+    "instructions that cross each other ignored": [
+        (
+            "_crossings([*path, *edges, (Fraction(0), Fraction(0))])",
+            "sorted({c for x in path for c in _crossings([x, path[0], *edges, (Fraction(0), Fraction(0))])})",
+        )
+    ],
+    "instructions by when they start": [
+        ("key=lambda acceptance: acceptance.number)", "key=lambda acceptance: acceptance.ramps[0].start)")
+    ],
+    "the last pair stretched to the latest instruction only": [
+        ("max([*levels, tops[-1][1] if tops else plan]", "max([levels[-1], tops[-1][1] if tops else plan]")
+    ],
+    "a new pair always numbered 2": [("(tops[-1][0] if tops else 0) + side", "(side if tops else 0) + side")],
+    "a missing pair not noticed": [("if pair.number != place * side:", "if False:")],
+    "every pair at the first offer price": [
+        (
+            "offer_price=submitted[number].offer_price if number in submitted else ZERO",
+            "offer_price=pairs[0].offer_price if number in submitted else ZERO",
+        )
+    ],
+    "a new pair at the bid price of the last one": [
+        ("bid_price=submitted[number].bid_price if number in submitted else ZERO", "bid_price=pairs[-1].bid_price")
+    ],
     "a new pair at the price of the last one": [
         (
             "offer_price=submitted[number].offer_price if number in submitted else ZERO",
@@ -57,8 +97,13 @@ MISTAKES = {
 PERIOD = SettlementPeriod(dt.date(2026, 12, 1), 20)
 
 
+def prices(pair: int) -> tuple[Decimal, Decimal]:
+    """An offer price and a bid price that no other pair has."""
+    return Decimal(90 + pair), Decimal(70 + pair)
+
+
 def volumes(module: Any, case: Any) -> Any:
-    """What a version of the rules says was accepted, and what a new pair would be paid."""
+    """What a version of the rules says was accepted, and the two prices of each pair."""
 
     def at(minute: int) -> dt.datetime:
         return PERIOD.start + dt.timedelta(minutes=minute)
@@ -69,20 +114,25 @@ def volumes(module: Any, case: Any) -> Any:
     result = module.accepted_volumes(
         PERIOD,
         plan=ramps(case["plan"]),
-        pairs=[module.BidOffer(p["number"], Decimal(p["mw"]), Decimal(90), Decimal(70)) for p in case["pairs"]],
+        pairs=[module.BidOffer(p["number"], Decimal(p["mw"]), *prices(p["number"])) for p in case["pairs"]],
         acceptances=[module.Acceptance(a["number"], ramps(a["ramps"])) for a in case["acceptances"]],
     )
-    submitted = {pair["number"] for pair in case["pairs"]}
-    prices = {pair.offer_price for pair in result.pairs if pair.number not in submitted}
-    return [(x.acceptance, x.pair, x.offer_volume + x.bid_volume) for x in result.lines], prices <= {Decimal(0)}
+    paid = {pair.number: (pair.offer_price, pair.bid_price) for pair in result.pairs}
+    return [(x.acceptance, x.pair, x.offer_volume, x.bid_volume) for x in result.lines], paid
 
 
 def failures(module: Any) -> list[str]:
     """The cases that a version of the rules gets wrong."""
     wrong = []
     for case in CASES["accepted_volumes"]:
-        answer = [(x["acceptance"], x["pair"], Decimal(x["volume"])) for x in case["accepted"]]
-        if volumes(module, case) != (answer, True):
+        answer = [(x["acceptance"], x["pair"], Decimal(x["offer"]), Decimal(x["bid"])) for x in case["accepted"]]
+        paid = {x["pair"]: (Decimal(0), Decimal(0)) for x in case["accepted"]}
+        paid |= {pair["number"]: prices(pair["number"]) for pair in case["pairs"]}
+        if volumes(module, case) != (answer, paid):
+            wrong.append(case["why"])
+    for case in CASES["accepted_volumes_refused"]:
+        with suppress(ValueError):
+            volumes(module, case)
             wrong.append(case["why"])
     for case in CASES["balancing"]:
         pairs = [
