@@ -1,9 +1,14 @@
 # Changes
 
-## 0.3.0, not released
+## 0.3.0, 13 December 2026
 
-- `commodities.power.gb.balancing`: what the Balancing Mechanism pays a unit for its accepted offers and bids, and the charge for what it didn't deliver.
-- Hand-worked cases for both, in `cases/gb.json`.
+New: `commodities.power.gb.balancing`, from Section T of the Balancing and Settlement Code.
+
+- `cashflow`: the Balancing Mechanism cashflow for a unit's accepted offers and bids (paragraphs 3.10 and 3.11).
+- `non_delivery`: the charge for what it didn't deliver (paragraph 4.8).
+- 18 hand-worked cases for both in `cases/gb.json`, and a test that puts ten plausible mistakes into the rules and checks that the cases catch each one.
+
+You supply the accepted volumes, prices, expected and metered volumes, and loss multiplier. The library does not work out accepted volumes, a full settlement statement, or what a unit's owner earned. It is not certified or endorsed by Elexon. The README says how the results compare with Elexon's, and what has not been checked.
 
 ## 0.2.0, 13 December 2026
 
