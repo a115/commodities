@@ -61,6 +61,9 @@ MISTAKES = {
 def _decimal(""",
         ),
     ],
+    "pairs that stay still while the plan moves": [
+        ("(planned[0] + reach, planned[1] + reach)", "(planned[1] + reach, planned[1] + reach)")
+    ],
     "the plan crossing zero ignored": [("[*path, *edges, (Fraction(0), Fraction(0))]", "[*path, *edges]")],
     "instructions that cross each other ignored": [
         (
@@ -165,5 +168,5 @@ def test_each_mistake_is_caught(mistake: str, monkeypatch: pytest.MonkeyPatch) -
         source = source.replace(right, wrong)
     module = ModuleType("balancing_with_a_mistake")
     monkeypatch.setitem(sys.modules, module.__name__, module)
-    exec(compile(source, mistake, "exec"), module.__dict__)
+    exec(compile(source, mistake, "exec"), module.__dict__)  # noqa: S102 (our own source, with one mistake put in)
     assert failures(module)

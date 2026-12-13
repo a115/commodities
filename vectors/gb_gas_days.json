@@ -1,5 +1,5 @@
 {
- "written_by": "commodities 0.3.0, with timezone data 2026f",
+ "written_by": "commodities 0.4.0, with timezone data 2026f",
  "kind": "generated: these show what the library answers. Answers worked out by hand are in cases/gb.json.",
  "rule": "GB gas day: 05:00 to 05:00 UK local time, named after the day it starts. The end is not included.",
  "source": "Uniform Network Code as changed by modification 0461, from 1 October 2015",

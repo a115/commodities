@@ -52,7 +52,7 @@ def test_period_start_and_end(case: Any) -> None:
 
 @cases("period_refused")
 def test_period_refused(case: Any) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="has settlement periods 1 to"):
         SettlementPeriod(date(case["settlement_date"]), case["number"])
 
 
@@ -67,7 +67,7 @@ def test_period_containing(case: Any) -> None:
 @pytest.mark.parametrize("containing", [SettlementPeriod.containing, GasDay.containing])
 def test_local_time_refused(case: Any, fold: int, containing: Callable[[dt.datetime], object]) -> None:
     zone = ZoneInfo(case["timezone"]) if case["timezone"] else None
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="never happened" if zone else "has no timezone"):
         containing(instant(case["local_time"]).replace(tzinfo=zone, fold=fold))
 
 
@@ -121,9 +121,29 @@ def test_accepted_volumes(case: Any, period: SettlementPeriod, zone: dt.tzinfo) 
         assert (pair.offer_price, pair.bid_price) == (prices(pair.number) if pair.number in submitted else (0, 0))
 
 
-@cases("accepted_volumes_refused")
-def test_accepted_volumes_refused(case: Any) -> None:
-    with pytest.raises(ValueError):
+# A case must be refused for its own reason, not for another one. In the order of the file.
+VOLUMES_REFUSED = (
+    "the plan has no ramps",
+    "the plan must cover the whole period",
+    "the plan must cover the whole period",
+    "the plan has a gap",
+    "the plan has an overlap",
+    "acceptance 1 has a gap",
+    "acceptance 1 has no ramps",
+    "a ramp must end after it starts",
+    "each acceptance must appear once",
+    "each pair must appear once",
+    "there is no pair 0",
+    "pair 1 and its MW must have the same sign",
+    "pair -1 and its MW must have the same sign",
+    "pair 2 is missing",
+    "pair -1 is missing",
+)
+
+
+@pytest.mark.parametrize(("case", "reason"), list(zip(CASES["accepted_volumes_refused"], VOLUMES_REFUSED, strict=True)))
+def test_accepted_volumes_refused(case: Any, reason: str) -> None:
+    with pytest.raises(ValueError, match=reason):
         volumes(case, ORDINARY)
 
 
@@ -168,9 +188,18 @@ def test_balancing(case: Any, order: int) -> None:
         assert volume == sum(line.volume for line in result.lines if line.side == side)
 
 
-@cases("balancing_refused")
-def test_balancing_refused(case: Any) -> None:
-    with pytest.raises(ValueError):
+BALANCING_REFUSED = (
+    "offer volume is zero or more",
+    "bid volume is zero or less",
+    "each pair must appear once",
+    "offer_price must be a finite number",
+    "loss_multiplier must be above zero",
+)
+
+
+@pytest.mark.parametrize(("case", "reason"), list(zip(CASES["balancing_refused"], BALANCING_REFUSED, strict=True)))
+def test_balancing_refused(case: Any, reason: str) -> None:
+    with pytest.raises(ValueError, match=reason):
         cashflow(accepted(case), loss_multiplier=Decimal(case["loss_multiplier"]))
 
 
@@ -194,7 +223,7 @@ def test_gas_day_containing(case: Any) -> None:
 
 @cases("gas_day_refused")
 def test_gas_day_refused(case: Any) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="ran from 06:00"):
         GasDay(date(case["date"])) if "date" in case else GasDay.containing(instant(case["instant"]))
 
 

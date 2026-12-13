@@ -1,0 +1,51 @@
+"""Every value the library hands out can be trusted to stay as it was made."""
+
+import dataclasses
+import datetime as dt
+from decimal import Decimal
+
+import pytest
+
+from commodities.gas.gb import GasDay
+from commodities.power.gb import SettlementPeriod
+from commodities.power.gb.balancing import (
+    Acceptance,
+    AcceptedLine,
+    AcceptedPair,
+    AcceptedVolumes,
+    BidOffer,
+    NonDelivery,
+    NonDeliveryLine,
+    Ramp,
+)
+
+DAY, ZERO = dt.date(2026, 12, 1), Decimal(0)
+PERIOD = SettlementPeriod(DAY, 20)
+RAMP = Ramp(PERIOD.start, PERIOD.end, ZERO, ZERO)
+VALUES = [
+    PERIOD,
+    GasDay(DAY),
+    RAMP,
+    BidOffer(1, ZERO, ZERO, ZERO),
+    Acceptance(1, (RAMP,)),
+    AcceptedLine(1, 1, ZERO, ZERO),
+    AcceptedPair(1),
+    AcceptedVolumes((), ()),
+    NonDeliveryLine(1, "offer", ZERO, ZERO),
+    NonDelivery(ZERO, ZERO, ()),
+]
+
+
+@pytest.mark.parametrize("value", VALUES, ids=lambda value: type(value).__name__)
+def test_a_value_cannot_be_changed_and_can_be_a_key(value: object) -> None:
+    assert dataclasses.is_dataclass(value)
+    for field in dataclasses.fields(value):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(value, field.name, None)
+    assert not hasattr(value, "__dict__")  # so a misspelt name is an error, not a new attribute
+    assert {value: "found"}[value] == "found"
+
+
+def test_days_and_periods_sort_by_time() -> None:
+    assert SettlementPeriod(DAY, 2) < SettlementPeriod(DAY, 10) < SettlementPeriod(DAY + dt.timedelta(days=1), 1)
+    assert GasDay(DAY) < GasDay(DAY + dt.timedelta(days=1))

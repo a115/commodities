@@ -1,171 +1,189 @@
 # commodities
 
-Commodity market rules as code. Each rule names its source and comes with test data you can run against your own system, in any language.
+A Python library for the market rules that are easy to get wrong: which half hour a trade belongs to, how long a gas day lasts when the clocks change, and what a battery or power station is paid when the grid operator calls on it.
 
-It starts with electricity and gas in Great Britain:
+We want it to cover the rules of commodity markets around the world. Electricity and gas in Great Britain come first.
 
-- settlement days and periods, through the clock changes;
-- the Balancing Mechanism: how much of each offer and bid was accepted, what that pays, and the charge for non-delivery;
-- gas days, therms and gas prices.
+We compared its electricity answers with the official published ones, and [show the results](#how-we-checked-it). It also comes with worked examples that you can use to test your own system, whatever language that is written in.
 
 ```
 pip install commodities
 ```
 
+It needs Python 3.11 or later. The library is new, so a name may still change before version 1.0. The [changelog](https://github.com/a115/commodities/blob/main/CHANGELOG.md) will say when one does.
+
+## Half hours, and the days with 46 or 50 of them
+
+Electricity in Britain is metered and paid for by the half hour. Each half hour is called a settlement period, and they are numbered from 1 each day. Most days have 48. When the clocks go forward the day has 46, and when they go back it has 50.
+
 ```python
-import datetime as dt
+from datetime import date
 from decimal import Decimal
 
 from commodities.power.gb import SettlementPeriod, mw_to_mwh, period_count
-from commodities.gas.gb import GasDay, pence_per_therm_to_gbp_per_mwh
 
-# The clocks go back on 25 October 2026, so 01:00 happens twice. These are two different periods.
-SettlementPeriod(dt.date(2026, 10, 25), 3).start_local  # 01:00+01:00
-SettlementPeriod(dt.date(2026, 10, 25), 5).start_local  # 01:00+00:00
+clocks_go_forward = date(2026, 3, 29)
+period_count(clocks_go_forward)  # 46
 
-# 2 MW of baseload on the day the clocks go forward is 46 MWh, not 48.
-day = dt.date(2026, 3, 29)
-mw_to_mwh(Decimal(2), period_count(day))  # Decimal('46')
+# 1 MW for an hour is 1 MWh. So 2 MW all day is 46 MWh that day, not 48.
+mw_to_mwh(Decimal(2), period_count(clocks_go_forward))  # Decimal('46')
 
-# The same clock change makes Saturday's gas day short, not Sunday's.
-GasDay(dt.date(2026, 3, 28)).hours  # 23
-GasDay(dt.date(2026, 3, 29)).hours  # 24
-
-round(pence_per_therm_to_gbp_per_mwh(70), 3)  # 23.885
+# When the clocks go back, 01:00 happens twice. Those are two different periods.
+SettlementPeriod(date(2026, 10, 25), 3).start_local  # 01:00, summer time
+SettlementPeriod(date(2026, 10, 25), 5).start_local  # 01:00, winter time
 ```
 
-## From an instruction to a volume
+To go the other way, `SettlementPeriod.containing(some_time)` tells you which period a time falls in.
 
-In Britain's Balancing Mechanism, the system operator tells power stations and batteries to run above or below their plan. How much of each offer and bid did an instruction take? The sum is harder than it looks. A later instruction replaces an earlier one, undoing a bid counts as an offer, and one ramp can run through several prices.
+## Gas days, therms and prices
+
+A gas day runs from 05:00 to 05:00 the next morning, in local time. The clocks change early on a Sunday, so it is Saturday's gas day that gains or loses the hour.
 
 ```python
-import datetime as dt
+from datetime import date
+
+from commodities.gas.gb import GasDay, pence_per_therm_to_gbp_per_mwh
+
+GasDay(date(2026, 3, 28)).hours  # 23, the Saturday
+GasDay(date(2026, 3, 29)).hours  # 24, the Sunday
+
+# Gas is priced in pence per therm, a unit of energy of about 29.3 kWh. Power is priced in pounds per MWh.
+round(pence_per_therm_to_gbp_per_mwh(70), 2)  # 23.88
+```
+
+`GasDay.containing(some_time)` finds the gas day for a time. There are conversions back to pence per therm, and between therms and MWh.
+
+## What a battery or power station is paid for helping the grid
+
+Britain's grid operator has to keep supply and demand level all day. It does this partly by paying power stations, batteries and others to change what they were going to do. This is called the Balancing Mechanism.
+
+Say a battery plans to do nothing for half an hour. It offers to send out 20 MW at £90 per MWh, and 30 MW more at £120. The grid operator tells it to climb to 40 MW over 15 minutes, then stay there. How much of each offer was used?
+
+The code uses the market's own words:
+
+- An instruction is an *acceptance*, and a *ramp* is a steady climb or fall from one level to another.
+- Each offer comes in a *pair* with a bid price. That is what the battery would pay to undo the offer if the grid operator changed its mind.
+- The *loss multiplier* adjusts for energy lost on the way through the grid. It is 1 here to keep the sum simple.
+
+```python
+from datetime import date, timedelta
 from decimal import Decimal as D
 
 from commodities.power.gb import SettlementPeriod
 from commodities.power.gb.balancing import Acceptance, BidOffer, Ramp, accepted_volumes, cashflow
 
-period = SettlementPeriod(dt.date(2026, 12, 1), 20)
-middle = period.start + dt.timedelta(minutes=15)
+period = SettlementPeriod(date(2026, 12, 1), 20)
+start, middle, end = period.start, period.start + timedelta(minutes=15), period.end
 
 accepted = accepted_volumes(
     period,
-    # The battery planned to stand still. It offered 20 MW at £90, and 30 MW more at £120.
-    plan=[Ramp(period.start, period.end, D(0), D(0))],
+    plan=[Ramp(start, end, D(0), D(0))],
     pairs=[
         BidOffer(1, mw=D(20), offer_price=D(90), bid_price=D(70)),
         BidOffer(2, mw=D(30), offer_price=D(120), bid_price=D(100)),
     ],
-    # It was told to ramp up to 40 MW, then hold.
     acceptances=[
-        Acceptance(
-            1,
-            ramps=(Ramp(period.start, middle, D(0), D(40)), Ramp(middle, period.end, D(40), D(40))),
-        )
+        Acceptance(1, ramps=(Ramp(start, middle, D(0), D(40)), Ramp(middle, end, D(40), D(40)))),
     ],
 )
+
 [pair.offer_volume for pair in accepted.pairs]  # [Decimal('8.75'), Decimal('6.25')]
 cashflow(accepted.pairs, loss_multiplier=D(1))  # Decimal('1537.50')
 ```
 
-Elexon publishes everything this needs, with no account: the plans (PN), the offers and bids (BOD) and the instructions (BOALF), all from its [Insights service](https://bmrs.elexon.co.uk/). [`tools/check_accepted_volumes.py`](https://github.com/a115/commodities/blob/main/tools/check_accepted_volumes.py) shows how to turn its rows into these values, for every unit that had an instruction on any day.
+The battery sold 8.75 MWh at £90 and 6.25 MWh at £120, so it is paid £1,537.50.
 
-Give it every instruction with a level in the period, including any issued before it. It can't know about one you leave out. Instructions apply in the order of their numbers. `accepted.lines` has the volume each instruction took from each pair.
+Pairs numbered -1, -2 and so on work downwards. They are for sending out less than planned, or charging more. Volumes accepted on a bid are negative: -10 means 10 MWh less, as in Elexon's own files.
 
-## What it pays, and what is taken back
+The same code works for power stations, wind farms and anything else in the Balancing Mechanism, and for several instructions in the same half hour.
 
-When the system operator accepts an offer or a bid, the unit is paid for the accepted volume, or pays for it, as it usually does for a bid. If the meter then shows less than was expected, part of the money can be taken back. This works out both, for one unit in one settlement period:
+### When it delivers less than it promised
+
+Now say the meter shows 12 MWh, not the 15 MWh that was expected. The battery gives back part of the money, starting with its dearest offer:
 
 ```python
-from decimal import Decimal as D
-
-from commodities.power.gb.balancing import AcceptedPair, cashflow, non_delivery
-
-# 12 MWh accepted across three offers, and 6 MWh of it never arrived.
-pairs = [
-    AcceptedPair(1, offer_price=D(60), offer_volume=D(5)),
-    AcceptedPair(2, offer_price=D(200), offer_volume=D(3)),
-    AcceptedPair(3, offer_price=D(90), offer_volume=D(4)),
-]
-cashflow(pairs, loss_multiplier=D(1))  # Decimal('1260')
+from commodities.power.gb.balancing import non_delivery
 
 result = non_delivery(
-    pairs,
-    expected_volume=D(12),
-    metered_volume=D(6),
-    system_buy_price=D(50),
-    system_sell_price=D(50),
+    accepted.pairs,
+    expected_volume=D(15),
+    metered_volume=D(12),
+    system_buy_price=D(100),
+    system_sell_price=D(100),
     loss_multiplier=D(1),
 )
-result.charge  # Decimal('570'): 3 MWh of the £200 offer, then 3 MWh of the £90 one
+result.charge  # Decimal('60')
 ```
 
-The accepted volumes can come from `accepted_volumes` or from Elexon's settlement files. The expected and metered volumes and the loss multiplier come from the settlement files. The expected volume is Elexon's own figure (QME), not the plan plus what was accepted. Replacement Reserve, which left these rules on 29 October 2026, is not covered.
+It was 3 MWh short. Each of those was sold at £120. The system price, which is what it costs to be out of balance, was £100. So it gives back £20 for each one. There are two system prices, one for buying and one for selling, and they are normally the same.
 
-These are two lines of a settlement statement, not all of it. They are paid to or by the company that answers for the unit in the market, so they are not what its owner earned.
+### Where to get the numbers
 
-## What it refuses
+| You need | Where it is |
+|---|---|
+| Plans, offers and instructions | [Elexon's Insights service](https://bmrs.elexon.co.uk/), free and with no account. Elexon runs the settlement of Britain's electricity market. You can copy the code that loads them from [this script](https://github.com/a115/commodities/blob/main/tools/check_accepted_volumes.py). |
+| System prices | The same service |
+| Expected and metered volumes, and loss multipliers | Elexon's settlement files, which need an account |
 
-A wrong answer in a trading system often starts as a value that could mean two things. So these are errors:
+Use Elexon's own figure for the expected volume. In real settlement it can include other services, so it isn't always the plan plus the instructions.
+
+### What this doesn't tell you
+
+- It works out the payment and the charge, not the whole settlement statement.
+- The money goes to the company that represents the battery in the market. What the owner gets depends on their contract.
+- If you leave out an instruction, or the last of the offers, it can't tell. Include any instruction that was issued earlier and still applies.
+- It doesn't cover Replacement Reserve, a service that ended in these rules on 29 October 2026.
+
+## When it gives an error
+
+Some values could mean two things, or show that something has been lost. You get an error for these, not an answer:
 
 - a time with no timezone;
-- a local time that never happened, such as 01:30 on 29 March 2026, when the clocks went from 01:00 to 02:00;
-- settlement period 47 on a day that has 46;
-- a gas day before 1 October 2015, when gas days ran from 06:00;
-- NaN, infinity, `True` or `False` where a number belongs;
-- a `float` in a payment, because pounds and pence need `Decimal`;
-- a plan with a gap, or none at all. The Code would fill it in, with zero if it had to, but a final plan covers the whole period, so a row has been lost;
-- offers and bids with a number missing, such as pairs 1 and 3 without 2.
+- 01:30 on 29 March 2026, which never happened, because the clocks jumped from 01:00 to 02:00;
+- period 47 on a day that has 46;
+- a `float` in a payment, because floats can't hold pence exactly;
+- a battery's plan with minutes missing, or its first and third offers without the second.
 
-When the clocks go back, an hour of local time happens twice. Python's `fold` says which one you mean, and the first is the default. If your data can hold that hour, store UTC.
+One case is left to you. When the clocks go back, an hour of local time happens twice, and Python assumes you mean the first. Store times in UTC if that hour matters to you.
 
-Every period and gas day includes its start and not its end. Instants come back in UTC. A conversion answers in `Decimal` if you give it a `Decimal`, and in `float` if you give it an `int` or a `float`. Nothing is rounded: that is your contract's decision, not ours. Accepted volumes are worked out in exact fractions, and an answer that never ends, such as a third, comes back to 28 digits.
+Nothing is rounded to the penny, because how to round is up to your contract.
 
-## Test your own system
+## How we checked it
 
-You don't need Python, or this library, to use these files. [Each release](https://github.com/a115/commodities/releases) has them in one zip. [How to use them](https://github.com/a115/commodities/blob/main/TEST-FILES.md) explains every field, with examples for Excel and Java.
+| What | Compared with | Result |
+|---|---|---|
+| Settlement periods | The 9,359 periods Elexon published for 195 days from 2016 to 2026, including every clock change | All match |
+| How much of each offer and bid was accepted | Elexon's volumes for every power station, wind farm, battery and other unit that had an instruction, on 45 days in 2026: 170,609 half hours, counting each unit separately | All match to within 0.001 MWh, after one change to follow Elexon's order |
+| Payments and charges | Elexon's results for the batteries we follow, from November 2023 to November 2026: over a million half hours, counting each unit separately | All match, allowing for the rounding in Elexon's files |
+| Gas days and therms | Examples worked out by hand from the official rules | All match |
 
-| File | What it is |
-|---|---|
-| [`cases/gb.json`](https://github.com/a115/commodities/blob/main/cases/gb.json) | The hard cases, worked out by hand from the rule, each with its reason. It includes values your system should refuse. The library never writes this file. |
-| [`vectors/*.json`](https://github.com/a115/commodities/tree/main/vectors) | Many more answers, written by the library: every settlement period on the clock-change days from 2024 to 2027 and the day after each, the gas days around them, and unit conversions. |
-| [`vectors/gb_settlement_periods.csv`](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) | The same settlement periods as a flat table, for a spreadsheet or a database. |
+We have not compared payments for anything other than batteries. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the details and the change we made.
 
-Copy the files into your tests and note the version. Don't generate them during your own test run, or a mistake here would become a mistake there.
-
-## How we know it's right
-
-| Rule | Covers | Source | Checked against |
-|---|---|---|---|
-| Settlement days and periods | any date; future ones follow today's clock-change law | [BSC Section X](https://bscdocs.elexon.co.uk/bsc/bsc-section-x-2-technical-glossary), Annex X-1 and Annex X-2 paragraph 4.3 | the hand-worked cases, and all 9,359 periods Elexon publishes for 195 days from 2016 to 2026, every clock change included: `tools/check_against_elexon.py` |
-| Accepted volumes | Section T as in force from 29 October 2026, without Replacement Reserve | [BSC Section T](https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges), paragraphs 3.1 to 3.9; [Section Q](https://bscdocs.elexon.co.uk/bsc/bsc-section-q-balancing-mechanism-activities), paragraph 5.3.1 | the hand-worked cases, and the volumes Elexon publishes for every instruction, described below: `tools/check_accepted_volumes.py` |
-| Balancing Mechanism payments | Section T as in force from 29 October 2026, without Replacement Reserve | [BSC Section T](https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges), paragraphs 3.10, 3.11 and 4.8 | the hand-worked cases, and Elexon's own results for batteries, described below |
-| Gas day | from 1 October 2015 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf), Uniform Network Code modification 0461 | the hand-worked cases |
-| Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) | the exact figure in the Schedule |
-
-For the accepted volumes, we took every half hour in which any unit had an instruction, on 42 days from May to November 2026: 157,598 of them, counting each unit separately. They cover gas, biomass and hydro power stations, wind farms, batteries and groups of small sites. After one fix, every one matched the volumes Elexon publishes, for each instruction and each pair, to within 0.001 MWh. None was left out. The fix was for two instructions numbered in the opposite order to their times. The Code says to go by the time, and we did, but Elexon's volumes follow the number. We then ran three more days, 29 March, 3 December and 7 December 2026, and all 13,011 matched. You can repeat any day yourself, with no account:
+You can repeat the second check for any day. You need [uv](https://docs.astral.sh/uv/), which runs Python projects:
 
 ```
+git clone https://github.com/a115/commodities
+cd commodities
 uv run python tools/check_accepted_volumes.py 2026-12-07
 ```
 
-For the payments, we took every half hour from 1 November 2023 to 7 November 2026 in which a battery we follow had an offer or bid accepted: over a million of them, counting each unit's half hours separately, and using the Initial Settlement (SF) run. Nearly all of them were settled under earlier versions of Section T, which had the same formulas apart from Replacement Reserve. The cashflow matched Elexon's in all of them. So did the non-delivery charge. A match means that the difference is no more than the rounding in the figures Elexon prints can explain. It is under 10p in 99% of them, but it can be pounds when a price is extreme. The files come from Elexon's portal, which needs an account, so that comparison is not in this repository. The payments have not been checked for other kinds of unit.
+This library is not certified or endorsed by Elexon. If you find a rule we have wrong, please [open an issue](https://github.com/a115/commodities/issues) and tell us where the rule is written down.
 
-The clock changes come from your machine's timezone data, or from the `tzdata` package on Windows. The generated files say which release they used.
+## Test your own system
 
-Found a rule we have wrong? Open an issue with the source. That is the most useful thing you can send us.
+You can use our test cases without using the library. [Each release](https://github.com/a115/commodities/releases) has them in one zip file, and [the guide](https://github.com/a115/commodities/blob/main/TEST-FILES.md) explains every field, with examples for Excel and Java.
 
-## Where it is going
+Start with [`cases/gb.json`](https://github.com/a115/commodities/blob/main/cases/gb.json). We worked out those answers by hand from the official rules, and nearly all of them say why. There is also [a spreadsheet of settlement periods](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) around every clock change from 2024 to 2027.
 
-The path is always the commodity, then the market: `commodities.power.gb`, `commodities.gas.gb`. Later, the same shape holds `commodities.power.de` or `commodities.gas.ttf`.
+## What comes next
 
-A rule goes in when it has a source, its hard cases are worked out by hand, and it has been checked against published figures where there are any. Market data, forecasts, price models, positions and limits stay out.
+Other markets will follow the same pattern: the commodity, then the country, as in `commodities.power.gb`. We add a rule only when we can point to where it is written and check the answers. Price data, forecasts and trading strategies are for other libraries.
 
-Versions: a new rule raises the middle number. A fix raises the last one, unless it makes the library refuse something it used to accept. If a released answer was ever wrong, the [changelog](https://github.com/a115/commodities/blob/main/CHANGELOG.md) says so first.
+If you'd like to help, [CONTRIBUTING.md](https://github.com/a115/commodities/blob/main/CONTRIBUTING.md) says what a change needs.
 
-## Similar work
+## Other libraries
 
-[efaciency](https://github.com/capcir/efaciency) covers GB settlement periods and EFA blocks, with a command line. [sp2ts](https://github.com/SheffieldSolar/sp2ts) converts between settlement periods and timestamps. In December 2026 both agreed with this library on the start of every settlement period from 2016 to 2029. [portfolyo](https://github.com/rwijtvliet/portfolyo) handles power and gas portfolios as time series. Use them if they fit better.
+[efaciency](https://github.com/capcir/efaciency) also covers British settlement periods, and EFA blocks, the four-hour blocks that power is traded in. [sp2ts](https://github.com/SheffieldSolar/sp2ts) converts between settlement periods and times. [portfolyo](https://github.com/rwijtvliet/portfolyo) works with whole portfolios of power and gas.
 
 ## Licence
 

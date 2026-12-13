@@ -1,0 +1,30 @@
+# Contributing
+
+The most useful thing you can send is a rule we have wrong, with a link to where it is written. An [issue](https://github.com/a115/commodities/issues) is enough.
+
+## What a change needs
+
+Nothing reaches `main` or PyPI until every check passes on Linux and Windows, on the oldest and newest Python we support. To run them yourself:
+
+```
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest --doctest-modules --cov src tests
+```
+
+They check that:
+
+- every ruff rule passes, apart from a short list in `pyproject.toml` that gives its reasons, and every type is stated;
+- the tests run every line and every branch, and treat a warning as an error;
+- the README's examples give the answers written beside them;
+- the tests also pass on the built package, installed as a user would.
+
+## What a new rule needs
+
+1. **A source.** Link to the paragraph where the rule is written, and say which version you read.
+2. **Cases worked out by hand** in `cases/`, each with its reason. Never copy an answer from the library. Include values that must be refused.
+3. **Planted mistakes** in `tests/test_mistakes.py`. Put in each mistake that someone could easily make, and the cases must catch it.
+4. **A comparison with official figures**, where any are published, as a script in `tools/` that anyone can run.
+
+Money is always `Decimal`, and a time always has a timezone. If a value could mean two things, refuse it.
+
+A test needs no network. The library itself depends on nothing but Python, plus timezone data on Windows.

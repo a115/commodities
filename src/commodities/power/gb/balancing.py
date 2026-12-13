@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Context, Decimal
 from fractions import Fraction
@@ -262,6 +262,34 @@ def _slices(
     return slices
 
 
+def _moves(
+    period: SettlementPeriod, plan: Sequence[Ramp], pairs: Sequence[BidOffer], issued: Sequence[Acceptance]
+) -> Iterator[tuple[int, int, Fraction]]:
+    """Every move an instruction makes through a pair: its number, the pair's, and the MWh, below zero if downwards."""
+    times = {period.start, period.end}
+    for ramp in (*plan, *(ramp for acceptance in issued for ramp in acceptance.ramps)):
+        times.update(time for time in (ramp.start, ramp.end) if period.start < time < period.end)
+
+    sides = [(side, _side(pairs, side)) for side in (1, -1)]
+    for start, end in pairwise(sorted(times)):
+        planned = _line(plan, start, end)
+        assert planned is not None  # noqa: S101 (the plan covers the whole period, so this can't happen)
+        # Where an instruction says nothing, the one before it still holds.
+        path = [planned]
+        for acceptance in issued:
+            path.append(_line(acceptance.ramps, start, end) or path[-1])
+        edges = [(planned[0] + reach, planned[1] + reach) for _, reaches in sides for _, reach in reaches]
+        # Between two cuts no line crosses another, so every slice is straight and its middle is its average.
+        for a, b in pairwise(_crossings([*path, *edges, (Fraction(0), Fraction(0))])):
+            levels = [first + (last - first) * (a + b) / 2 for first, last in path]
+            hours = (b - a) * _share(end - start, dt.timedelta(hours=1))
+            for number, bottom, top in _slices(levels[0], sides, levels):
+                for acceptance, (before, after) in zip(issued, pairwise(levels), strict=True):
+                    moved = (min(max(after, bottom), top) - min(max(before, bottom), top)) * hours
+                    if moved:
+                        yield acceptance.number, number, moved
+
+
 def accepted_volumes(
     period: SettlementPeriod, *, plan: Iterable[Ramp], pairs: Iterable[BidOffer], acceptances: Iterable[Acceptance]
 ) -> AcceptedVolumes:
@@ -301,35 +329,14 @@ def accepted_volumes(
         if len(set(numbers)) != len(numbers):
             raise ValueError(f"each {name} must appear once, not {sorted(numbers)}")
 
-    times = {period.start, period.end}
-    for ramp in (*plan, *(ramp for acceptance in issued for ramp in acceptance.ramps)):
-        times.update(time for time in (ramp.start, ramp.end) if period.start < time < period.end)
-
-    sides = [(side, _side(pairs, side)) for side in (1, -1)]
     offers: defaultdict[tuple[int, int], Fraction] = defaultdict(Fraction)
     bids: defaultdict[tuple[int, int], Fraction] = defaultdict(Fraction)
-    for start, end in pairwise(sorted(times)):
-        planned = _line(plan, start, end)
-        assert planned is not None
-        # Where an instruction says nothing, the one before it still holds.
-        path = [planned]
-        for acceptance in issued:
-            path.append(_line(acceptance.ramps, start, end) or path[-1])
-        edges = [(planned[0] + reach, planned[1] + reach) for _, reaches in sides for _, reach in reaches]
-        # Between two cuts no line crosses another, so every slice is straight and its middle is its average.
-        for a, b in pairwise(_crossings([*path, *edges, (Fraction(0), Fraction(0))])):
-            levels = [first + (last - first) * (a + b) / 2 for first, last in path]
-            hours = (b - a) * _share(end - start, dt.timedelta(hours=1))
-            for number, bottom, top in _slices(levels[0], sides, levels):
-                for acceptance, (before, after) in zip(issued, pairwise(levels), strict=True):
-                    moved = (min(max(after, bottom), top) - min(max(before, bottom), top)) * hours
-                    if moved:
-                        (offers if moved > 0 else bids)[acceptance.number, number] += moved
+    for acceptance, pair, moved in _moves(period, plan, pairs, issued):
+        (offers if moved > 0 else bids)[acceptance, pair] += moved
 
     lines = tuple(
         AcceptedLine(acceptance, pair, _decimal(offers[acceptance, pair]), _decimal(bids[acceptance, pair]))
-        for acceptance in (acceptance.number for acceptance in issued)
-        for pair in sorted({pair for number, pair in {**offers, **bids} if number == acceptance})
+        for acceptance, pair in sorted({*offers, *bids})
     )
 
     def total(side: dict[tuple[int, int], Fraction], pair: int) -> Decimal:

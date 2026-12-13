@@ -29,7 +29,8 @@ NOT_PUBLISHED = {dt.date(2019, 1, 1): {23}}
 def days_of(year: int) -> list[dt.date]:
     every = [dt.date(year, 1, 1) + dt.timedelta(days=n) for n in range(366)]
     every = [d for d in every if d.year == year]
-    changes = [d for d in every if period_count(d) != 48]
+    ordinary = 48
+    changes = [d for d in every if period_count(d) != ordinary]
     near = {c + dt.timedelta(days=n) for c in changes for n in (-1, 0, 1)}
     today = dt.datetime.now(dt.UTC).date()
     return sorted(d for d in near | {d for d in every if d.day == 1} if d < today - dt.timedelta(days=2))

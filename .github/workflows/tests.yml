@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # a release runs all of this first
 
 permissions:
   contents: read
@@ -22,10 +23,31 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked mypy
-      - run: uv run --locked pytest --doctest-modules src tests
+      - run: uv run --locked pytest --doctest-modules --cov src tests
       - name: The vectors match the code
         if: runner.os == 'Linux'
         run: uv run --locked python tools/make_vectors.py && git diff --exit-code vectors
+      - name: The tests pass on the built files, installed as a user would
+        shell: bash
+        run: |
+          uv build
+          for built in dist/*.whl dist/*.tar.gz; do
+            uv run --isolated --no-project --with "$built" --with pytest --with hypothesis --with tzdata pytest -q tests
+          done
+
+  # One name for the branch rule to wait for, whatever the list above becomes.
+  all-checks:
+    name: All checks
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.test.result }}
