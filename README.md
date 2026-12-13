@@ -2,7 +2,11 @@
 
 Commodity market rules as code. Each rule names its source and comes with test data you can run against your own system, in any language.
 
-It starts small: electricity and gas in Great Britain.
+It starts with electricity and gas in Great Britain:
+
+- settlement days and periods, through the clock changes;
+- what the Balancing Mechanism pays a battery or a generator, and the charge when it doesn't deliver;
+- gas days, therms and gas prices.
 
 ```
 pip install commodities
@@ -30,6 +34,36 @@ GasDay(dt.date(2026, 3, 29)).hours  # 24
 round(pence_per_therm_to_gbp_per_mwh(70), 3)  # 23.885
 ```
 
+## What a battery or a generator is paid
+
+When the system operator accepts an offer or a bid, the unit is paid for the accepted volume. If the meter then shows less than was accepted, part of the money is taken back. This works out both, for one unit in one settlement period:
+
+```python
+from decimal import Decimal as D
+
+from commodities.power.gb.balancing import AcceptedPair, cashflow, non_delivery
+
+# 12 MWh accepted across three offers, and 6 MWh of it never arrived.
+pairs = [
+    AcceptedPair(1, offer_price=D(60), offer_volume=D(5)),
+    AcceptedPair(2, offer_price=D(200), offer_volume=D(3)),
+    AcceptedPair(3, offer_price=D(90), offer_volume=D(4)),
+]
+cashflow(pairs, loss_multiplier=D(1))  # Decimal('1260')
+
+result = non_delivery(
+    pairs,
+    expected_volume=D(12),
+    metered_volume=D(6),
+    system_buy_price=D(50),
+    system_sell_price=D(50),
+    loss_multiplier=D(1),
+)
+result.charge  # Decimal('570'): 3 MWh of the £200 offer, then 3 MWh of the £90 one
+```
+
+You supply the accepted volumes, prices, meter readings and loss multiplier, all of which are in Elexon's settlement files. Working out the accepted volumes from plans and instructions is the next step, and is not here yet. Replacement Reserve, which left these rules on 29 October 2026, is not covered.
+
 ## What it refuses
 
 A wrong answer in a trading system often starts as a value that could mean two things. So these are errors:
@@ -38,7 +72,8 @@ A wrong answer in a trading system often starts as a value that could mean two t
 - a local time that never happened, such as 01:30 on 29 March 2026, when the clocks went from 01:00 to 02:00;
 - settlement period 47 on a day that has 46;
 - a gas day before 1 October 2015, when gas days ran from 06:00;
-- NaN, infinity, `True` or `False` where a number belongs.
+- NaN, infinity, `True` or `False` where a number belongs;
+- a `float` in a payment, because pounds and pence need `Decimal`.
 
 When the clocks go back, an hour of local time happens twice. Python's `fold` says which one you mean, and the first is the default. If your data can hold that hour, store UTC.
 
@@ -61,8 +96,11 @@ Copy the files into your tests and note the version. Don't generate them during 
 | Rule | Covers | Source | Checked against |
 |---|---|---|---|
 | Settlement days and periods | any date; future ones follow today's clock-change law | [BSC Section X](https://bscdocs.elexon.co.uk/bsc/bsc-section-x-2-technical-glossary), Annex X-1 and Annex X-2 paragraph 4.3 | the hand-worked cases, and all 9,359 periods Elexon publishes for 195 days from 2016 to 2026, every clock change included: `tools/check_against_elexon.py` |
+| Balancing Mechanism payments | Section T as in force from 29 October 2026, without Replacement Reserve | [BSC Section T](https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges), paragraphs 3.10, 3.11 and 4.8 | the hand-worked cases, and Elexon's own results for batteries, described below |
 | Gas day | from 1 October 2015 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf), Uniform Network Code modification 0461 | the hand-worked cases |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) | the exact figure in the Schedule |
+
+For the payments, we took every half hour from 1 November 2023 to 7 November 2026 in which a battery we follow had an offer or bid accepted: 1,058,040 of them, using the Initial Settlement (SF) run. The cashflow matched Elexon's in all of them. The non-delivery charge matched in 99.8% of the half hours that had one. A match means within the rounding of the figures Elexon prints. The files come from Elexon's portal, which needs an account, so that comparison is not in this repository. Other kinds of unit have not been checked.
 
 The clock changes come from your machine's timezone data, or from the `tzdata` package on Windows. The generated files say which release they used.
 
@@ -72,7 +110,7 @@ Found a rule we have wrong? Open an issue with the source. That is the most usef
 
 The path is always the commodity, then the market: `commodities.power.gb`, `commodities.gas.gb`. Later, the same shape holds `commodities.power.de` or `commodities.gas.ttf`.
 
-A rule goes in when it has a source, its hard cases are worked out by hand, and it has been checked against published figures where there are any. Market data, forecasts, price models, positions and limits stay out.
+A rule goes in when it has a source, its hard cases are worked out by hand, and it has been checked against published figures where there are any. Next for Great Britain: accepted volumes from plans and instructions, so that a payment can be worked out from published data alone. Market data, forecasts, price models, positions and limits stay out.
 
 Versions: a new rule raises the middle number. A fix raises the last one, unless it makes the library refuse something it used to accept. If a released answer was ever wrong, the [changelog](https://github.com/a115/commodities/blob/main/CHANGELOG.md) says so first.
 

@@ -18,6 +18,7 @@ from commodities.gas.gb import (
     therms_to_mwh,
 )
 from commodities.power.gb import SettlementPeriod, mw_to_mwh, period_count
+from commodities.power.gb.balancing import AcceptedPair, NonDeliveryLine, cashflow, non_delivery
 
 CASES = json.loads((Path(__file__).resolve().parent.parent / "cases" / "gb.json").read_text(encoding="utf-8"))
 date, instant = dt.date.fromisoformat, dt.datetime.fromisoformat
@@ -62,6 +63,43 @@ def test_local_time_refused(case: Any, fold: int, containing: Callable[[dt.datet
 @cases("mw_to_mwh")
 def test_mw_to_mwh(case: Any) -> None:
     assert mw_to_mwh(Decimal(case["mw"]), case["periods"]) == Decimal(case["mwh"])
+
+
+def accepted(case: Any) -> list[AcceptedPair]:
+    return [
+        AcceptedPair(pair["number"], **{k: Decimal(v) for k, v in pair.items() if k != "number"})
+        for pair in case["pairs"]
+    ]
+
+
+SETTLEMENT = ("expected_volume", "metered_volume", "system_buy_price", "system_sell_price", "loss_multiplier")
+
+
+@cases("balancing")
+@pytest.mark.parametrize("order", [1, -1])
+def test_balancing(case: Any, order: int) -> None:
+    pairs = accepted(case)[::order]
+    assert cashflow(pairs, loss_multiplier=Decimal(case["loss_multiplier"])) == Decimal(case["cashflow"])
+    result = non_delivery(pairs, **{name: Decimal(case[name]) for name in SETTLEMENT})
+    assert list(result.lines) == [
+        NonDeliveryLine(x["pair"], x["side"], Decimal(x["volume"]), Decimal(x["charge"])) for x in case["undelivered"]
+    ]
+    assert result.charge == Decimal(case["charge"])
+    for side, volume in (("offer", result.offer_volume), ("bid", result.bid_volume)):
+        assert volume == sum(line.volume for line in result.lines if line.side == side)
+
+
+@cases("balancing_refused")
+def test_balancing_refused(case: Any) -> None:
+    with pytest.raises(ValueError):
+        cashflow(accepted(case), loss_multiplier=Decimal(case["loss_multiplier"]))
+
+
+def test_money_is_decimal_only() -> None:
+    with pytest.raises(TypeError):
+        AcceptedPair(1, offer_price=100.0, offer_volume=Decimal(1))  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        cashflow([], loss_multiplier=1.0)  # type: ignore[arg-type]
 
 
 @cases("gas_day")

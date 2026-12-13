@@ -1,8 +1,9 @@
 {
- "about": "GB settlement periods, gas days and units. Each answer was worked out from the rule and the calendar, and written here by hand. The library never writes this file.",
+ "about": "GB settlement periods, Balancing Mechanism payments, gas days and units. Each answer was worked out from the rule and the calendar, and written here by hand. The library never writes this file.",
  "clock_changes": "Last Sunday of March and of October, at 01:00 UTC. In 2026: 29 March and 25 October.",
  "sources": {
   "settlement_period": "BSC Section X, Annex X-1 (Settlement Day) and Annex X-2 paragraph 4.3 (Settlement Period)",
+  "balancing": "BSC Section T version 47.0, paragraphs 3.10, 3.11 and 4.8",
   "gas_day": "Uniform Network Code as changed by modification 0461, from 1 October 2015",
   "therm": "Units of Measurement Regulations 1995, Schedule: 105.505585257348 MJ",
   "clock_changes": "Summer Time Act 1972, as changed by the Summer Time Order 2002"
@@ -48,6 +49,26 @@
   {"mw": "2", "periods": 46, "mwh": "46", "why": "2 MW for 23 hours"},
   {"mw": "2", "periods": 50, "mwh": "50", "why": "2 MW for 25 hours"},
   {"mw": "-10", "periods": 2, "mwh": "-10", "why": "a sale, held as a negative"}
+ ],
+ "balancing": [
+  {"why": "an offer delivered in full: 10 x 100", "pairs": [{"number": 1, "offer_price": "100", "offer_volume": "10"}], "expected_volume": "10", "metered_volume": "10", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "1000", "undelivered": [], "charge": "0"},
+  {"why": "a bid delivered in full: the unit pays 30 for each MWh it did not generate", "pairs": [{"number": -1, "bid_price": "30", "bid_volume": "-10"}], "expected_volume": "-10", "metered_volume": "-10", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "-300", "undelivered": [], "charge": "0"},
+  {"why": "a bid at a negative price: the unit is paid 40 for each MWh", "pairs": [{"number": -1, "bid_price": "-40", "bid_volume": "-5"}], "expected_volume": "0", "metered_volume": "0", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "200", "undelivered": [], "charge": "0"},
+  {"why": "the loss multiplier scales both: 10 x 100 x 0.98, and 10 x (100 - 50) x 0.98", "pairs": [{"number": 1, "offer_price": "100", "offer_volume": "10"}], "expected_volume": "10", "metered_volume": "0", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "0.98", "cashflow": "980", "undelivered": [{"pair": 1, "side": "offer", "volume": "10", "charge": "490"}], "charge": "490"},
+  {"why": "6 MWh short: the 200 offer goes first, 3 x 150, then 3 of the 90 offer, 3 x 40", "pairs": [{"number": 1, "offer_price": "60", "offer_volume": "5"}, {"number": 2, "offer_price": "200", "offer_volume": "3"}, {"number": 3, "offer_price": "90", "offer_volume": "4"}], "expected_volume": "12", "metered_volume": "6", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "1260", "undelivered": [{"pair": 2, "side": "offer", "volume": "3", "charge": "450"}, {"pair": 3, "side": "offer", "volume": "3", "charge": "120"}], "charge": "570"},
+  {"why": "15 MWh short, but only 10 were accepted: 10 x 50", "pairs": [{"number": 1, "offer_price": "100", "offer_volume": "10"}], "expected_volume": "20", "metered_volume": "5", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "1000", "undelivered": [{"pair": 1, "side": "offer", "volume": "10", "charge": "500"}], "charge": "500"},
+  {"why": "an undelivered offer priced below the system buy price costs nothing", "pairs": [{"number": 1, "offer_price": "40", "offer_volume": "5"}], "expected_volume": "5", "metered_volume": "0", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "200", "undelivered": [{"pair": 1, "side": "offer", "volume": "5", "charge": "0"}], "charge": "0"},
+  {"why": "6 MWh of bids not delivered: the -20 bid goes first, -5 x -50, then 1 of the 10 bid, -1 x -20", "pairs": [{"number": -1, "bid_price": "-20", "bid_volume": "-5"}, {"number": -2, "bid_price": "10", "bid_volume": "-5"}], "expected_volume": "-10", "metered_volume": "-4", "system_buy_price": "30", "system_sell_price": "30", "loss_multiplier": "1", "cashflow": "50", "undelivered": [{"pair": -1, "side": "bid", "volume": "-5", "charge": "250"}, {"pair": -2, "side": "bid", "volume": "-1", "charge": "20"}], "charge": "270"},
+  {"why": "an undelivered bid priced above the system sell price costs nothing", "pairs": [{"number": -1, "bid_price": "80", "bid_volume": "-5"}], "expected_volume": "-5", "metered_volume": "0", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "-400", "undelivered": [{"pair": -1, "side": "bid", "volume": "-5", "charge": "0"}], "charge": "0"},
+  {"why": "2 MWh over, with no bid accepted: not non-delivery", "pairs": [{"number": 1, "offer_price": "100", "offer_volume": "10"}], "expected_volume": "10", "metered_volume": "12", "system_buy_price": "50", "system_sell_price": "50", "loss_multiplier": "1", "cashflow": "1000", "undelivered": [], "charge": "0"},
+  {"why": "2 MWh over, with an offer and a bid accepted: it counts against the bid, at the sell price, -2 x (20 - 60)", "pairs": [{"number": 1, "offer_price": "120", "offer_volume": "4"}, {"number": -1, "bid_price": "20", "bid_volume": "-3"}], "expected_volume": "1", "metered_volume": "3", "system_buy_price": "70", "system_sell_price": "60", "loss_multiplier": "1", "cashflow": "420", "undelivered": [{"pair": -1, "side": "bid", "volume": "-2", "charge": "80"}], "charge": "80"}
+ ],
+ "balancing_refused": [
+  {"why": "an offer volume cannot be negative", "pairs": [{"number": 1, "offer_price": "100", "offer_volume": "-1"}], "loss_multiplier": "1"},
+  {"why": "a bid volume cannot be positive", "pairs": [{"number": -1, "bid_price": "30", "bid_volume": "1"}], "loss_multiplier": "1"},
+  {"why": "the same pair twice", "pairs": [{"number": 1, "offer_price": "100", "offer_volume": "1"}, {"number": 1, "offer_price": "90", "offer_volume": "1"}], "loss_multiplier": "1"},
+  {"why": "a price that is not a number", "pairs": [{"number": 1, "offer_price": "NaN", "offer_volume": "1"}], "loss_multiplier": "1"},
+  {"why": "a loss multiplier of zero", "pairs": [{"number": 1, "offer_price": "100", "offer_volume": "1"}], "loss_multiplier": "0"}
  ],
  "gas_day": [
   {"date": "2015-10-01", "start": "2015-10-01T04:00:00Z", "end": "2015-10-02T04:00:00Z", "hours": 24, "why": "the first gas day to start at 05:00, in summer time"},

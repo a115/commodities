@@ -1,13 +1,13 @@
 [project]
 name = "commodities"
 version = "0.2.0"
-description = "Commodity market rules as code: settlement periods, gas days and units, each with its source and test vectors. Starts with Great Britain."
+description = "Commodity market rules as code: settlement periods, Balancing Mechanism payments, gas days and units, each with its source and test cases. Starts with Great Britain."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "A115 Limited" }]
-keywords = ["energy trading", "commodities", "electricity", "natural gas", "settlement period", "gas day", "Elexon", "NBP", "ETRM"]
+keywords = ["energy trading", "commodities", "electricity", "natural gas", "settlement period", "Balancing Mechanism", "gas day", "Elexon", "NBP", "ETRM"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

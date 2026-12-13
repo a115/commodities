@@ -34,3 +34,10 @@ def require_number(value: float | Decimal, name: str) -> None:
         raise TypeError(f"{name} must be a number, not {type(value).__name__}")
     if not (value.is_finite() if isinstance(value, Decimal) else math.isfinite(value)):
         raise ValueError(f"{name} must be a finite number, not {value}")
+
+
+def require_decimal(value: Decimal, name: str) -> None:
+    """Money is worked out in Decimal only, so that a penny stays a penny."""
+    if not isinstance(value, Decimal):
+        raise TypeError(f"{name} must be a Decimal, not {type(value).__name__}")
+    require_number(value, name)
