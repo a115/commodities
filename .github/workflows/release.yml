@@ -50,7 +50,7 @@ jobs:
         run: |
           name="commodities-test-files-${GITHUB_REF_NAME#v}"
           mkdir "$name"
-          cp -r cases vectors TEST-FILES.md LICENSE CHANGELOG.md "$name"
+          cp -r cases observations vectors TEST-FILES.md LICENSE CHANGELOG.md "$name"
           (cd "$name" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           zip -qr "$name.zip" "$name"
           gh release create "$GITHUB_REF_NAME" "$name.zip" --verify-tag --title "commodities ${GITHUB_REF_NAME#v}" --notes "See the [changelog](https://github.com/a115/commodities/blob/$GITHUB_REF_NAME/CHANGELOG.md)."

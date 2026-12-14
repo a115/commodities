@@ -2,7 +2,7 @@
 
 Use these to check your own system, in any language. Each [release](https://github.com/a115/commodities/releases) has them in one zip, with a checksum for every file in `SHA256SUMS`.
 
-Start with `cases/gb.json`. Its answers were worked out by hand. The files in `vectors/` were written by the library: use them to cover more ground, not as proof.
+Start with `cases/gb.json`. Its answers were worked out by hand. `observations/` has what Elexon published for a few real half hours. The files in `vectors/` were written by the library: use them to cover more ground, not as proof.
 
 ## What the values look like
 
@@ -30,6 +30,9 @@ An end is never part of the period: the next one starts there.
 | `accepted_volumes_refused` | the same | an error |
 | `balancing` | `pairs`, volumes, system prices, `loss_multiplier` | `cashflow`; `undelivered`, in order, or left out where the Code doesn't settle the order; `charge` |
 | `balancing_refused` | `pairs`, `loss_multiplier` | an error |
+| `system_price` | `actions`, and where they matter `settlement_date`, `market_price`, `buy_adjuster`, `sell_adjuster` (below) | `price`, `net_volume`, `replacement_price`, `from_market_price`, and `parts`: what happened to each action |
+| `system_price_refused` | the same | an error |
+| `imbalance_cashflow` | `volume`, `price` | `cashflow`, above zero if the company is paid |
 | `gas_day` | `date` | `start`, `end`, `hours` |
 | `gas_day_containing` | `instant` | `date` |
 | `gas_day_refused` | `date` or `instant` | an error |
@@ -42,6 +45,30 @@ In the two `accepted_volumes` lists, every time is in minutes from the start of 
 One instruction can take both an offer and a bid from the same pair. Keep them apart: they have different prices.
 
 Four of the refused cases are our choice, not the Code's. It fills in a plan with missing values, and their reasons say how. If your system does that too, leave those four out.
+
+In the two `system_price` lists, anything left out has its usual value:
+
+| Field | If it is left out |
+|---|---|
+| `settlement_date` | `2026-12-01` |
+| `market_price` | `"70"` |
+| `buy_adjuster`, `sell_adjuster` | `"0"` |
+| an action's `pair` and `acceptance` | none: it is a balancing services adjustment action |
+| an action's `flagged`, `loss_multiplier` | `false`, `"1"` |
+| `replacement_price`, `from_market_price` | none was needed, `false` |
+
+An action's `volume` is above zero if the grid operator bought and below if it sold. `parts` is in the order of `actions`, and has only the volumes that aren't zero: `small`, `arbitrage`, `netted`, `beyond_last_mwh` and `used`. They add up to the action's volume. `counted_at` is the price an action got in place of its own, or `null` if it lost its price and was netted off before it got one.
+
+## observations/gb_system_price.json
+
+What Elexon published, with its own field names and figures. Use it to check a system price one step at a time. Its terms allow you to copy it if you keep the `attribution` line.
+
+| List | What it has |
+|---|---|
+| `half_hours` | Half hours where our answer is the same as Elexon's after every step |
+| `known_differences` | One where it isn't, because we follow the Code. `CHECKS.md` explains |
+
+`stack` is the list of actions. `dmatAdjustedVolume`, `arbitrageAdjustedVolume`, `nivAdjustedVolume` and `parAdjustedVolume` are what was left of each one after small actions, arbitrage, netting and the last MWh. Elexon leaves one empty once an earlier step has removed the action. Here the numbers are numbers, not text, so read them as decimals if your language lets you.
 
 ## vectors/gb_settlement_periods.csv
 
