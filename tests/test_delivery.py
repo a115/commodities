@@ -20,6 +20,7 @@ from commodities.power.delivery import (
     ICE_BRITAIN,
     Convention,
     Delivery,
+    Interval,
     days,
     efa_block,
     month,
@@ -119,7 +120,7 @@ MISTAKES = {
     ],
     "EFA block 1 starts at midnight": [("ICE_BRITAIN.day_starts + 4 * (number - 1)", "24 + 4 * (number - 1)")],
     "off-peak is only the nights": [
-        ("_without(self.base(on).intervals", "_without(self.base(d for d in on if d.weekday() < 5).intervals")
+        ("(self.base(on), self.peak(on))", "(self.base(d for d in on if d.weekday() < 5), self.peak(on))")
     ],
 }
 
@@ -161,8 +162,8 @@ some_days = st.sets(
 )
 
 
-def by_the_clock(convention: Convention, on: set[dt.date], *, peak: bool | None) -> list[dt.datetime]:
-    """Walk through every quarter hour around these days and read the local clock: a second way of counting."""
+def walk(convention: Convention, on: set[dt.date]) -> list[tuple[dt.datetime, dt.date, int]]:
+    """Every quarter hour of these delivery days: when it starts, its day, and the hour the local clock shows."""
     found = set()
     for day in on:
         start = dt.datetime.combine(day, dt.time(0), dt.UTC) - dt.timedelta(hours=30)
@@ -171,11 +172,19 @@ def by_the_clock(convention: Convention, on: set[dt.date], *, peak: bool | None)
             local = time.astimezone(convention.timezone)
             late = convention is ICE_BRITAIN and local.hour == 23
             named = local.date() + dt.timedelta(days=1 if late else 0)
-            hours = (7, 19) if convention is ICE_BRITAIN else (8, 20)
-            is_peak = named.isoweekday() <= 5 and hours[0] <= local.hour < hours[1]
-            if named in on and peak in {None, is_peak}:
-                found.add(time)
+            if named in on:
+                found.add((time, named, local.hour))
     return sorted(found)
+
+
+def by_the_clock(convention: Convention, on: set[dt.date], *, peak: bool | None) -> list[dt.datetime]:
+    """Read the local clock at every quarter hour around these days: a second way of counting."""
+    first, last = (7, 19) if convention is ICE_BRITAIN else (8, 20)
+    return [
+        time
+        for time, day, hour in walk(convention, on)
+        if peak in {None, day.isoweekday() <= 5 and first <= hour < last}
+    ]
 
 
 @both
@@ -189,6 +198,21 @@ def test_the_same_hours_as_reading_the_clock(convention: Convention, on: set[dt.
         assert len(answer.split(60)) == answer.hours
         # Unbroken stretches, in order, that never touch.
         assert all(one.end < two.start for one, two in zip(answer.intervals, answer.intervals[1:], strict=False))
+
+
+@both
+def test_every_block_is_the_same_as_reading_the_clock(convention: Convention) -> None:
+    """Every first and last hour that a block can have, around both clock changes and on an ordinary day."""
+    hours = [*range(24)] if convention is EEX_GERMANY else [23, *range(23)]
+    for changes in (dt.date(2027, 3, 28), dt.date(2027, 10, 31), dt.date(2027, 1, 4)):
+        on = {changes + n * dt.timedelta(days=1) for n in (-1, 0, 1)}
+        walked = walk(convention, on)
+        for first in range(24):
+            for last in range(first + 1, 25):
+                wanted = hours[first:last]
+                end = hours[last] if last < 24 else hours[0]
+                answer = convention.block(on, hours[first], end)
+                assert [q.start for q in answer.split(15)] == [time for time, _, hour in walked if hour in wanted]
 
 
 def together(convention: Convention, parts: Iterable[Days], shape: str) -> list[Any]:
@@ -259,6 +283,51 @@ def test_no_hours_have_no_start_or_end() -> None:
             getattr(nothing, end)
 
 
+def at(text: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(text)
+
+
+NINE, TEN, ELEVEN = (at(f"2027-01-04T{hour:02}:00Z") for hour in (9, 10, 11))
+
+
+def test_a_delivery_of_your_own() -> None:
+    """Any timezone, any iterable of pairs, and pieces that touch become one."""
+    berlin = Interval(at("2027-01-04T10:00+01:00"), at("2027-01-04T11:00+01:00"))
+    mine = Delivery((berlin, Interval(TEN, ELEVEN)))
+    assert mine == Delivery((Interval(NINE, ELEVEN),))
+    assert (mine.intervals, mine.start.tzinfo, mine.hours) == (((NINE, ELEVEN),), dt.UTC, 2)
+    peak = EEX_GERMANY.peak(month(2027, 3))
+    assert Delivery(peak.intervals) == peak
+
+
+@pytest.mark.parametrize(
+    ("intervals", "why"),
+    [
+        ([(NINE, TEN), (NINE, TEN)], "must not start before"),
+        ([(NINE, ELEVEN), (TEN, ELEVEN)], "must not start before"),
+        ([(TEN, ELEVEN), (NINE, TEN)], "must not start before"),
+        ([(TEN, NINE)], "whole number of hours"),
+        ([(NINE, NINE)], "whole number of hours"),
+        ([(NINE, NINE + 2 * QUARTER_HOUR)], "whole number of hours"),
+        ([(NINE, TEN + QUARTER_HOUR)], "whole number of hours"),
+        ([(NINE.replace(tzinfo=None), TEN)], "no timezone"),
+        ([(dt.datetime(2027, 3, 28, 2, tzinfo=EEX_GERMANY.timezone), at("2027-03-28T04:00Z"))], "never happened"),
+    ],
+)
+def test_a_delivery_that_makes_no_sense_is_refused(intervals: Any, why: str) -> None:
+    with pytest.raises(ValueError, match=why):
+        Delivery(tuple(Interval(*pair) for pair in intervals))
+
+
+@pytest.mark.parametrize(
+    ("day_starts", "peak_hours"),
+    [(6, (8, 20)), (24, (8, 20)), (-1, (8, 20)), (0, (20, 8)), (23, (20, 24)), (0, (8, 25))],
+)
+def test_a_convention_that_makes_no_sense_is_refused(day_starts: int, peak_hours: tuple[int, int]) -> None:
+    with pytest.raises(ValueError, match=r"must be|not inside"):
+        Convention("mine", EEX_GERMANY.timezone, day_starts, peak_hours)
+
+
 @pytest.mark.parametrize("minutes", [0, 5, 45, 120, -15])
 def test_other_period_lengths_are_refused(minutes: int) -> None:
     with pytest.raises(ValueError, match="15, 30 or 60"):
@@ -279,6 +348,11 @@ def test_other_period_lengths_are_refused(minutes: int) -> None:
         lambda: EEX_GERMANY.peak(["2027-01-01"]),  # type: ignore[list-item]
         lambda: EEX_GERMANY.block(month(2027, 1), 8.5, 20),  # type: ignore[arg-type]
         lambda: efa_block(month(2027, 1), "1"),  # type: ignore[arg-type]
+        lambda: EEX_GERMANY.base(month(2027, 1)).split(15.0),  # type: ignore[arg-type]
+        lambda: Delivery((Interval(dt.date(2027, 1, 1), dt.date(2027, 1, 2)),)),  # type: ignore[arg-type]
+        lambda: Convention("mine", "Europe/Berlin", 0, (8, 20)),  # type: ignore[arg-type]
+        lambda: Convention("mine", EEX_GERMANY.timezone, 0.0, (8, 20)),  # type: ignore[arg-type]
+        lambda: Convention("mine", EEX_GERMANY.timezone, 0, (8.0, 20)),  # type: ignore[arg-type]
     ],
 )
 def test_the_wrong_kind_of_value_is_refused(wrong: Callable[[], object]) -> None:
@@ -299,8 +373,8 @@ def test_published_days_when_the_clocks_changed() -> None:
 
 @pytest.mark.parametrize("shape", ["base", "peak", "offpeak"])
 def test_both_contracts_cover_the_same_hours(shape: str) -> None:
-    """Midnight in Berlin is 23:00 in London, and the clocks change at the same moment in both."""
-    for y in range(2026, 2032):
+    """Since 1996 the clocks have changed at the same moment in both, so midnight in Berlin is 23:00 in London."""
+    for y in range(1996, 2032):
         assert getattr(EEX_GERMANY, shape)(year(y)) == getattr(ICE_BRITAIN, shape)(year(y))
 
 

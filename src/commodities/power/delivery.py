@@ -13,8 +13,17 @@ contract, not to the country, so each set here is named after its exchange:
 
 Public holidays make no difference: both exchanges say Monday to Friday. Other contracts in the same country can differ.
 
-Midnight in Berlin is 23:00 in London, so these two cover exactly the same hours. The British settlement day, in
-`commodities.power.gb`, is another thing: it starts at midnight, so a British contract starts in the day before.
+This works out hours. It is not a list of what an exchange sells: it will give you a German winter, for example, and EEX
+lists no such future. `peak` always means Monday to Friday. EEX also sells a German peak weekend, which is a block:
+
+>>> EEX_GERMANY.peak(weekend(2027, 1)).hours
+0
+>>> EEX_GERMANY.block(weekend(2027, 1), 8, 20).hours  # the Peak Weekend Future
+24
+
+Both countries have changed their clocks at the same moment since 1996. While they do, midnight in Berlin is 23:00 in
+London, so these two cover exactly the same hours. The British settlement day, in `commodities.power.gb`, is another
+thing: it starts at midnight, so a British contract starts in the day before.
 
 The days are plain dates. `month`, `quarter` and the others list them, and you can pass dates of your own.
 
@@ -34,7 +43,7 @@ from decimal import Decimal
 from typing import NamedTuple, overload
 from zoneinfo import ZoneInfo
 
-from commodities._checks import require_date, require_int, require_number, require_once
+from commodities._checks import require_aware, require_date, require_int, require_number, require_once
 from commodities._clock import clock_time
 
 __all__ = [
@@ -67,12 +76,30 @@ class Interval(NamedTuple):
 
 @dataclass(frozen=True, slots=True)
 class Delivery:
-    """The hours a contract covers. Get one from `EEX_GERMANY` or `ICE_BRITAIN`.
+    """The hours a contract covers. Get one from `EEX_GERMANY` or `ICE_BRITAIN`, or make one from your own intervals.
 
     - `intervals`: each unbroken stretch, in order. Base over a month is one. Peak is one for each weekday.
+
+    Your own can be in any timezone. They are kept in UTC, and those that touch become one.
+
+    Raises ValueError for intervals that overlap, are out of order, or are not a whole number of hours, at least one.
+    Also for a time that has no timezone, or that the clocks skipped. Raises TypeError for a time that is not a datetime.
     """
 
     intervals: tuple[Interval, ...]
+
+    def __post_init__(self) -> None:
+        joined: list[Interval] = []
+        for given in self.intervals:
+            start, end = (require_aware(time, name) for time, name in zip(given, Interval._fields, strict=True))
+            if end <= start or (end - start) % _HOUR:
+                raise ValueError(f"{start} to {end} must be a whole number of hours, at least one")
+            if joined and start < joined[-1].end:
+                raise ValueError(f"the interval from {start} must not start before the last one ends")
+            if joined and start == joined[-1].end:
+                start = joined.pop().start
+            joined.append(Interval(start, end))
+        object.__setattr__(self, "intervals", tuple(joined))
 
     @property
     def start(self) -> dt.datetime:
@@ -96,6 +123,8 @@ class Delivery:
     def mwh(self, mw: float | Decimal) -> float | Decimal:
         """The energy at a constant rate. Below zero if `mw` is, as for something sold.
 
+        Nothing is rounded: a Decimal keeps the digits of your decimal context, 28 unless changed.
+
         Raises ValueError if `mw` is NaN or infinite. Raises TypeError if it is not a number.
         """
         require_number(mw, "mw")
@@ -107,11 +136,12 @@ class Delivery:
         Germany settles in quarter hours and Britain in half hours. `SettlementPeriod.containing(period.start)`, from
         `commodities.power.gb`, gives the British number of a half hour.
 
-        Raises ValueError for any other length.
+        Raises ValueError for any other length. Raises TypeError for a length that is not an int.
 
         >>> len(EEX_GERMANY.base([dt.date(2027, 10, 31)]).split(15))
         100
         """
+        require_int(minutes, "minutes")
         if minutes not in {15, 30, 60}:
             raise ValueError(f"minutes must be 15, 30 or 60, not {minutes}")
         step = dt.timedelta(minutes=minutes)
@@ -127,18 +157,43 @@ class Delivery:
         return self.intervals
 
 
+def _checked(on: Iterable[dt.date]) -> list[dt.date]:
+    """The days in order. Refuses a repeat, which would be delivered twice."""
+    listed = list(on)
+    for day in listed:
+        require_date(day, "day")
+    require_once(listed, "day")
+    return sorted(listed)
+
+
+def _delivery(pieces: Iterable[tuple[dt.datetime, dt.datetime]]) -> Delivery:
+    """Leaves out pieces with no length, such as an hour that the clocks skip."""
+    return Delivery(tuple(Interval(start, end) for start, end in pieces if start < end))
+
+
 @dataclass(frozen=True, slots=True)
 class Convention:
     """How one exchange counts the hours. `EEX_GERMANY` and `ICE_BRITAIN` are the two we have checked.
 
-    - `day_starts`: the hour a delivery day starts. If it isn't 0, that is the evening before the day it is named after.
-    - `peak_hours`: when peak starts and ends, from Monday to Friday.
+    - `day_starts`: the hour a delivery day starts: 0, or from 12 to 23 on the day before the one it is named after.
+    - `peak_hours`: when peak starts and ends, from Monday to Friday. Both must be inside one delivery day.
+
+    Raises ValueError for any other hours. Raises TypeError for an hour that is not an int, or a timezone that is not a
+    ZoneInfo.
     """
 
     name: str
     timezone: ZoneInfo
     day_starts: int
     peak_hours: tuple[int, int]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.timezone, ZoneInfo):
+            raise TypeError(f"timezone must be a ZoneInfo, not {type(self.timezone).__name__}")
+        require_int(self.day_starts, "day_starts")
+        if self.day_starts != 0 and not 12 <= self.day_starts <= 23:  # noqa: PLR2004
+            raise ValueError(f"day_starts must be 0, or from 12 to 23, not {self.day_starts}")
+        self.block((), *self.peak_hours)  # refuses hours that are not inside the day
 
     def base(self, on: Iterable[dt.date]) -> Delivery:
         """Every hour of these delivery days.
@@ -151,7 +206,9 @@ class Convention:
         return self.block(on, self.day_starts, self.day_starts)
 
     def peak(self, on: Iterable[dt.date]) -> Delivery:
-        """The peak hours of these days. Saturdays and Sundays have none, and public holidays count like any weekday.
+        """The weekday peak: the peak hours of every Monday to Friday in these days, public holidays included.
+
+        Saturdays and Sundays have none. For a contract for peak hours at the weekend, use `block`.
 
         Raises ValueError for a day given twice. Raises TypeError for anything that is not a date.
         """
@@ -168,7 +225,9 @@ class Convention:
         467
         """
         on = _checked(on)
-        return Delivery(_without(self.base(on).intervals, self.peak(on).intervals))
+        ends = sorted(time for shape in (self.base(on), self.peak(on)) for piece in shape.intervals for time in piece)
+        # Peak is inside base. So in order of time, what is left is the first piece and then every second one.
+        return _delivery(zip(ends[::2], ends[1::2], strict=True))
 
     def block(self, on: Iterable[dt.date], start: int, end: int) -> Delivery:
         """The same hours of each of these delivery days, by the local clock. An end of 24 is midnight.
@@ -191,7 +250,7 @@ class Convention:
         first, last = (start - self.day_starts) % 24, (end - self.day_starts) % 24 or 24
         if first >= last:
             raise ValueError(f"{start} to {end} is not inside a delivery day, which starts at {self.day_starts}")
-        return Delivery(_joined(Interval(self._at(day, first), self._at(day, last)) for day in _checked(on)))
+        return _delivery((self._at(day, first), self._at(day, last)) for day in _checked(on))
 
     def _at(self, day: dt.date, hours: int) -> dt.datetime:
         """When the clocks have moved on this many hours since the delivery day started."""
@@ -306,30 +365,3 @@ def _require_from_1(number: int, last: int, name: str) -> int:
     if not 1 <= number <= last:
         raise ValueError(f"{name} must be 1 to {last}, not {number}")
     return number
-
-
-def _checked(on: Iterable[dt.date]) -> list[dt.date]:
-    """The days in order. Refuses a repeat, which would be delivered twice."""
-    listed = list(on)
-    for day in listed:
-        require_date(day, "day")
-    require_once(listed, "day")
-    return sorted(listed)
-
-
-def _joined(pieces: Iterable[Interval]) -> tuple[Interval, ...]:
-    """Pieces that touch become one, and empty ones go. They must be in order, and not overlap."""
-    out: list[Interval] = []
-    for piece in pieces:
-        if out and out[-1].end == piece.start:
-            out[-1] = Interval(out[-1].start, piece.end)
-        elif piece.start < piece.end:
-            out.append(piece)
-    return tuple(out)
-
-
-def _without(whole: Iterable[Interval], parts: Iterable[Interval]) -> tuple[Interval, ...]:
-    """What is left of the whole. Every part must be inside it."""
-    cuts = sorted(time for piece in (*whole, *parts) for time in piece)
-    # Between the whole's own ends and those of the parts, what is left comes first and then every second piece.
-    return _joined(Interval(*pair) for pair in zip(cuts[::2], cuts[1::2], strict=True))

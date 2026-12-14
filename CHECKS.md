@@ -26,10 +26,13 @@ Every rule also has cases in `cases/`, worked out by hand from the source. The l
 
 **Britain.** NESO, the grid operator, buys frequency response in EFA blocks, and publishes when each one starts and ends. We compared all 11,490 from 16 September 2021 to 13 December 2026. All match. The first 4,668 give the day and number of the block, so they also show that a delivery day is named after the day it ends on. The other 6,822 are in UTC. They include three blocks of 3 hours and three of 5, when the clocks changed.
 
-That checks the days, the blocks and the clock changes. We have not compared peak and off-peak hours with published data. Those rest on the exchanges' rules, the hand-worked cases and a second way of counting: the tests read the local clock at every quarter hour around some random days, and must find the same ones. They also check that the parts of a contract always add up to the whole.
+That checks the days, the blocks and the clock changes. We have not compared peak and off-peak hours with published data. Those rest on the exchanges' rules, the hand-worked cases and a second way of counting: the tests read the local clock at every quarter hour around some random days, and must find the same ones. They do that for every possible `block` around both clock changes too. They also check that the parts of a contract always add up to the whole.
 
 **What to watch for**
 
+- `peak` is Monday to Friday. EEX also lists a German Peak Weekend Future, from 08:00 to 20:00 on Saturday and Sunday (1.1.3.2 and 1.1.6.2). Use `block(weekend(2027, 1), 8, 20)`, which is 24 hours.
+- The library is not a list of contracts. It gives the hours of any days you ask for, such as a German season, whether or not an exchange sells them.
+- The German and British contracts cover the same hours only while both countries change their clocks together, as they have since 1996.
 - EEX also lists British power futures. Its general rule gives their base as midnight to midnight local time, which isn't what ICE does. They are not covered.
 - ICE's older British contracts follow the EFA calendar, with months of four or five weeks. They are not covered.
 - Off-peak here is all of base without peak, weekends included. Some people mean only the nights, 19:00 to 07:00 in Britain.

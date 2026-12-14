@@ -18,7 +18,7 @@ It needs Python 3.11 or later. The library is new, so a name may still change be
 Power is sold for a stretch of time, such as a month, at a constant rate. *Base* is every hour. *Peak* is the working part of each weekday. To turn 10 MW into energy, you need the number of hours.
 
 ```python
-from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, month, winter
+from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, month, weekend, winter
 
 march = month(2027, 3)
 EEX_GERMANY.base(march).hours  # 743, not 744, because the clocks go forward
@@ -34,7 +34,7 @@ The hours belong to the exchange's contract, not to the country, so each set is 
 | `EEX_GERMANY`, the German futures on EEX | 00:00 to 24:00 | 08:00 to 20:00 |
 | `ICE_BRITAIN`, the British futures on ICE | 23:00 the evening before, to 23:00 | 07:00 to 19:00 |
 
-Public holidays count like any other weekday. Midnight in Berlin is 23:00 in London, so these two cover exactly the same hours. But a British *settlement* day starts at midnight, so a British contract starts an hour before its first settlement day:
+Public holidays count like any other weekday. Since 1996 the clocks have changed at the same moment in both countries, so midnight in Berlin is 23:00 in London, and these two cover exactly the same hours. But a British *settlement* day starts at midnight, so a British contract starts an hour before its first settlement day:
 
 ```python
 from commodities.power.gb import SettlementPeriod
@@ -50,8 +50,12 @@ As well as `month` there are `days`, `week`, `weekend`, `quarter`, `summer`, `wi
 ```python
 weekdays = [day for day in march if day.weekday() < 5]
 EEX_GERMANY.block(weekdays, 6, 22).hours  # 368, EEX's extended peak
+EEX_GERMANY.block(weekend(2027, 1), 8, 20).hours  # 24, EEX's Peak Weekend Future
+EEX_GERMANY.peak(weekend(2027, 1)).hours  # 0, because `peak` is always Monday to Friday
 len(winter(2027))  # 183, from October 2027 to March 2028
 ```
+
+The library works out hours. It doesn't say which contracts an exchange lists: it will give you a German winter, but EEX has no such future.
 
 `efa_block` gives the six four-hour blocks that the British day is traded in.
 
