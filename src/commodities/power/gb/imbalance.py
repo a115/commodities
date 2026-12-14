@@ -258,8 +258,8 @@ def system_price(
     - `settlement_date`: the rules differ by day. Until 31 March 2019 an action under 1 MWh was too small to count, and
       since then one under 0.1 MWh.
     - `actions`: every action in the period. If one is missing, this can't tell. Volumes are compared with the size
-      limit exactly as given. So three instructions of 0.0333 MWh are too small, and three of 0.0334 are not. A volume
-      that never ends, such as a thirtieth, needs its last digit rounded up.
+      limit exactly as given. A Decimal can only come close to a volume such as a thirtieth of a MWh, so where
+      a total is right at the limit, the number of digits you give can decide whether it counts.
     - `market_price`: the average of Elexon's market index prices, weighted by volume. Give zero if nothing was traded,
       as the Code does. If you don't know the price, that is not zero: check `from_market_price` in the answer.
     - `buy_adjuster`, `sell_adjuster`: the amount added when the system is short, and when it is long. Elexon publishes

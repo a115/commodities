@@ -16,8 +16,9 @@ Prices must match to within 0.00001 pounds and volumes to within 0.00001 MWh. Wi
 and the net volume, to within a penny and 0.01 MWh. Use that for days before 2024: Elexon's figures then shared the
 netting between actions in another way, with the same price, and gave volumes to four places.
 
-With `--sample` it repeats one of the comparisons in `checks/gb_system_price.json`, and fails if any half hour that
-matched no longer does, or the reverse. Otherwise it fails unless every half hour matches.
+With `--sample` it repeats one of the comparisons in `checks/gb_system_price.json`, and fails if a day has another
+number of half hours or actions, or if other half hours or prices differ. Otherwise it fails unless every half hour
+matches.
 
 These are the prices on Elexon's Insights service, worked out again the day after. A settlement run can differ later.
 About 100 requests a day, and nothing is saved.
@@ -196,6 +197,16 @@ def check(day: dt.date, *, totals: bool = False) -> Day:
     return result
 
 
+def changed(result: Day, recorded: dict[str, Any]) -> list[str]:
+    """What is not as we recorded it in `checks/`."""
+    fields = ("half_hours", "actions", "differ", "price_differs")
+    return [
+        f"{result.date} {field}: {getattr(result, field)}, but we recorded {recorded[field]}"
+        for field in fields
+        if getattr(result, field) != recorded[field]
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare our system prices with Elexon's.")
     parser.add_argument("days", nargs="*", type=dt.date.fromisoformat, help="such as 2026-12-07")
@@ -205,21 +216,21 @@ def main() -> int:
     if bool(given.days) == bool(given.sample):
         parser.error("give some days, or a sample")
 
-    days, totals, expected = given.days, given.totals, {}
+    days, totals, recorded = given.days, given.totals, {}
     if given.sample:
         sample = json.loads(RECORD.read_text(encoding="utf-8"))["samples"][given.sample]
-        expected = {dt.date.fromisoformat(day["date"]): day["differ"] for day in sample["days"]}
-        days, totals = list(expected), sample["totals"]
+        recorded = {dt.date.fromisoformat(day["date"]): day for day in sample["days"]}
+        days, totals = list(recorded), sample["totals"]
 
     failed = False
     for day in days:
         result = check(day, totals=totals)
-        as_expected = result.differ == expected.get(day, [])
-        failed |= not as_expected
+        changes = changed(result, recorded[day]) if given.sample else []
+        failed |= bool(changes if given.sample else result.differ)
         matched = result.half_hours - len(result.differ)
         print(f"{day}: {matched} of {result.half_hours} half hours match, with {result.actions} actions", flush=True)
-        if not as_expected or not given.sample:
-            print(*result.notes[:20], sep="\n")
+        if changes or not given.sample:
+            print(*changes, *result.notes[:20], sep="\n")
     return 1 if failed else 0
 
 

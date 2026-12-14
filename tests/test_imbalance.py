@@ -324,3 +324,15 @@ def test_the_comparison_notices_a_difference() -> None:
     used["arbitrageAdjustedVolume"] += 1
     _, differences = observed(half_hour)
     assert len(differences) == 3
+
+
+@pytest.mark.parametrize(
+    ("field", "now"), [("half_hours", 46), ("actions", 901), ("differ", [17, 18]), ("price_differs", [17])]
+)
+def test_repeating_a_sample_notices_any_change_from_the_record(field: str, now: object) -> None:
+    recorded = {"half_hours": 48, "actions": 900, "differ": [17], "price_differs": []}
+    day = check.Day(dt.date(2026, 12, 1), half_hours=48, actions=900, differ=[17])
+    assert check.changed(day, recorded) == []
+    setattr(day, field, now)
+    (change,) = check.changed(day, recorded)
+    assert field in change

@@ -1,6 +1,6 @@
 # Changes
 
-## 0.5.0, not released yet
+## 0.5.0, 14 December 2026
 
 New: `commodities.power.gb.imbalance`, from Section T, paragraph 4.4 and Annex T-1.
 
