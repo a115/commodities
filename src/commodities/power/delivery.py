@@ -83,7 +83,8 @@ class Delivery:
     Your own can be in any timezone. They are kept in UTC, and those that touch become one.
 
     Raises ValueError for intervals that overlap, are out of order, or are not a whole number of hours, at least one.
-    Also for a time that has no timezone, or that the clocks skipped. Raises TypeError for a time that is not a datetime.
+    Also for a time that has no timezone, or that the clocks skipped. Raises TypeError for a time that is not a
+    datetime.
     """
 
     intervals: tuple[Interval, ...]
