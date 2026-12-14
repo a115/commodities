@@ -21,6 +21,7 @@ from typing import overload
 from zoneinfo import ZoneInfo
 
 from commodities._checks import require_aware, require_date, require_number
+from commodities._clock import clock_time
 
 __all__ = [
     "FIRST_GAS_DAY",
@@ -42,7 +43,7 @@ MWH_PER_THERM = Decimal("0.02930710701593")
 
 
 def _five_oclock(day: dt.date) -> dt.datetime:
-    return dt.datetime.combine(day, STARTS_AT, TIMEZONE).astimezone(dt.UTC)
+    return clock_time(day, STARTS_AT.hour, TIMEZONE)
 
 
 @dataclass(frozen=True, order=True, slots=True)

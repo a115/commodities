@@ -2,19 +2,33 @@
 
 Use these to check your own system, in any language. Each [release](https://github.com/a115/commodities/releases) has them in one zip, with a checksum for every file in `SHA256SUMS`.
 
-Start with `cases/gb.json`. Its answers were worked out by hand. `observations/` has what Elexon published for a few real half hours. The files in `vectors/` were written by the library: use them to cover more ground, not as proof.
+Start with `cases/`. Those answers were worked out by hand. `observations/` has what was published for a few real days. The files in `vectors/` were written by the library: use them to cover more ground, not as proof.
 
 ## What the values look like
 
 | Kind | Example | Notes |
 |---|---|---|
-| Date | `2026-03-29` | A UK settlement date, or the day a gas day starts |
+| Date | `2026-03-29` | A delivery day, a UK settlement date, or the day a gas day starts |
 | Instant | `2026-03-29T01:00:00Z` | UTC, unless it ends in an offset such as `+01:00` |
 | Local time | `2026-03-29T01:30:00` | No offset, so read it with the timezone beside it |
 | Amount or price | `"0.02930710701593"` | Text, so that no digits are lost. Read it as a decimal, not a float |
 | `why` | | The reason for the answer |
 
 An end is never part of the period: the next one starts there.
+
+## cases/power_delivery.json
+
+How many hours a power contract covers. `delivery` has the answers, and `delivery_refused` has input that must give an error.
+
+| Field | What it is |
+|---|---|
+| `contract` | `EEX Germany`: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time |
+| `shape` | `base`; `peak`, Monday to Friday; `offpeak`, which is base without peak; `block` with its first and last hour by the local clock; or `efa_block` with its number |
+| `days` | `month`, `quarter`, `week` or `weekend`, with the year and the number; `summer`, `winter` or `year`, with the year; `days` or `weekdays`, from one date to another; or `list`, with each date. Weeks are numbered by ISO 8601. Summer starts in April, winter in October |
+| `hours`, `mw`, `mwh` | The hours, and the energy at that rate |
+| `start`, `end` | When delivery starts and ends |
+| `periods` | How many periods of that many `minutes` |
+| `settlement_periods` | How many British settlement periods, and the date and number of the `first` and `last` |
 
 ## cases/gb.json
 
@@ -59,6 +73,10 @@ In the two `system_price` lists, anything left out has its usual value:
 
 An action's `volume` is above zero if the grid operator bought and below if it sold. `parts` is in the order of `actions`, and has only the volumes that aren't zero: `small`, `arbitrage`, `netted`, `beyond_last_mwh` and `used`. They add up to the action's volume. `counted_at` is the price an action got in place of its own, or `null` if it lost its price and was netted off before it got one.
 
+## observations/power_delivery.json
+
+Published times on the two days in 2026 when the clocks changed: every quarter hour of Germany's day-ahead auction, and the EFA blocks in which NESO bought frequency response. Keep the `attribution` line of each if you copy them.
+
 ## observations/gb_system_price.json
 
 What Elexon published, with its own field names and figures. Use it to check a system price one step at a time. Its terms allow you to copy it if you keep the `attribution` line.
@@ -69,6 +87,17 @@ What Elexon published, with its own field names and figures. Use it to check a s
 | `known_differences` | One where it isn't: three instructions that come to exactly 0.1 MWh. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) explains |
 
 `stack` is the list of actions. `dmatAdjustedVolume`, `arbitrageAdjustedVolume`, `nivAdjustedVolume` and `parAdjustedVolume` are what was left of each one after small actions, arbitrage, netting and the last MWh. Elexon leaves one empty once an earlier step has removed the action. Here the numbers are numbers, not text, so read them as decimals if your language lets you. Some are rounded in the 18th place, which matters at the 0.1 MWh limit. The same page says how we read them.
+
+## vectors/power_delivery_hours.csv
+
+The contracts people trade, from 2026 to 2031.
+
+| Column | Example |
+|---|---|
+| `contract` | `EEX Germany` or `ICE Britain` |
+| `days`, `name` | `month` and `2027-03`, `quarter` and `2027-Q1`, `summer`, `winter` or `year` and `2027` |
+| `start_utc`, `end_utc` | `2027-02-28T23:00:00Z` |
+| `base_hours`, `peak_hours`, `offpeak_hours` | `743`, `276`, `467` |
 
 ## vectors/gb_settlement_periods.csv
 
@@ -84,7 +113,7 @@ Every settlement period on the clock-change days from 2024 to 2027, and on the d
 
 ## In Excel
 
-Choose Data, then From Text/CSV, and open `gb_settlement_periods.csv`. Load the date and time columns as text, or Excel may change them to your computer's timezone. Then look up your system's answer by `settlement_date` and `settlement_period`.
+Choose Data, then From Text/CSV, and open `gb_settlement_periods.csv`. Load the date and time columns as text, or Excel may change them to your computer's timezone. Then look up your system's answer by `settlement_date` and `settlement_period`. `power_delivery_hours.csv` works the same way: look up the hours by `contract`, `days` and `name`.
 
 ## In Java
 

@@ -1,7 +1,7 @@
 """Write the test vectors in vectors/. Run it after a rule changes, and read the diff.
 
 The library writes these, so they show a change in its answers. They do not prove the answers right: cases/ and
-tools/check_against_elexon.py do that.
+the scripts in tools/ that compare with published figures do that.
 
 uv run python tools/make_vectors.py
 """
@@ -23,6 +23,15 @@ import tzdata
 zoneinfo.reset_tzpath(to=())
 
 from commodities.gas.gb import GasDay, pence_per_therm_to_gbp_per_mwh, therms_to_mwh  # noqa: E402
+from commodities.power.delivery import (  # noqa: E402
+    EEX_GERMANY,
+    ICE_BRITAIN,
+    month,
+    quarter,
+    summer,
+    winter,
+    year,
+)
 from commodities.power.gb import period_count, settlement_periods  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "vectors"
@@ -42,7 +51,7 @@ CLOCK_CHANGES = [
 
 WRITTEN_BY = {
     "written_by": f"commodities {version('commodities')}, with timezone data {tzdata.IANA_VERSION}",
-    "kind": "generated: these show what the library answers. Answers worked out by hand are in cases/gb.json.",
+    "kind": "generated: these show what the library answers. Answers worked out by hand are in cases/.",
 }
 
 
@@ -113,9 +122,33 @@ def write_csv() -> None:
                 out.writerow([day, p.number, z(p.start), z(p.end), local.strftime("%Y-%m-%d %H:%M"), offset])
 
 
+def write_delivery() -> None:
+    """Hours, start and end of the contracts people trade, one row each."""
+    contracts = [
+        (kind, f"{y}-{n:02}" if kind == "month" else f"{y}-Q{n}" if kind == "quarter" else str(y), listed)
+        for y in range(2026, 2032)
+        for kind, n, listed in (
+            *(("month", n, month(y, n)) for n in range(1, 13)),
+            *(("quarter", n, quarter(y, n)) for n in range(1, 5)),
+            ("summer", 0, summer(y)),
+            ("winter", 0, winter(y)),
+            ("year", 0, year(y)),
+        )
+    ]
+    with (OUT / "power_delivery_hours.csv").open("w", encoding="utf-8", newline="") as file:
+        out = csv.writer(file, lineterminator="\n")
+        out.writerow(["contract", "days", "name", "start_utc", "end_utc", "base_hours", "peak_hours", "offpeak_hours"])
+        for label, exchange in (("EEX Germany", EEX_GERMANY), ("ICE Britain", ICE_BRITAIN)):
+            for kind, name, listed in contracts:
+                base = exchange.base(listed)
+                hours = [base.hours, exchange.peak(listed).hours, exchange.offpeak(listed).hours]
+                out.writerow([label, kind, name, z(base.start), z(base.end), *hours])
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     write_csv()
+    write_delivery()
     for name, build in (("gb_settlement_periods", power), ("gb_gas_days", gas), ("gas_units", units)):
         text = json.dumps(WRITTEN_BY | build(), indent=1)
         (OUT / f"{name}.json").write_text(text + "\n", encoding="utf-8")
