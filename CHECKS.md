@@ -11,10 +11,11 @@ Most of the electricity rules are in the Balancing and Settlement Code (the BSC)
 | Settlement days and periods | Any date. Future ones follow today's clock-change law | [BSC Section X](https://bscdocs.elexon.co.uk/bsc/bsc-section-x-2-technical-glossary), Annex X-1 and Annex X-2 paragraph 4.3 |
 | Accepted volumes | Section T as in force from 29 October 2026, without Replacement Reserve | [BSC Section T](https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges), paragraphs 3.1 to 3.9; [Section Q](https://bscdocs.elexon.co.uk/bsc/bsc-section-q-balancing-mechanism-activities), paragraphs 4.1 and 5.3.1 |
 | Payments and non-delivery charges | The same | Section T, paragraphs 3.10, 3.11 and 4.8 |
+| System price | Days from 1 November 2018. Section T as in force from 29 October 2026, with the size limits of each earlier day | Section T, paragraphs 4.4 and 4.7.1 and Annex T-1; Elexon's [Imbalance Pricing Guidance](https://bscdocs.elexon.co.uk/guidance-notes/imbalance-pricing-guidance) for the size limits |
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
 
-Every rule also has cases in `cases/gb.json`, worked out by hand from the source. The library never writes that file. For the Balancing Mechanism rules, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/gb.json`, worked out by hand from the source. The library never writes that file. For the Balancing Mechanism and system price rules, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
 ## Settlement periods
 
@@ -48,6 +49,77 @@ Three limits:
 - We have not checked payments for any other kind of unit.
 - The files need an Elexon account, so this comparison is not in the repository.
 
+## System price
+
+Elexon publishes every action the grid operator took, what was left of each one after every step, and the price that came out. So we compared the whole calculation, not only the answer.
+
+**What we take from Elexon.** Each action's volume, price and loss multiplier, and whether it is flagged. The reserve scarcity price, the price adjusters and the market index prices. We don't check any of those.
+
+**What we work out.** Which actions are too small, the arbitrage, which flagged actions lose their price, the netting, the replacement price, the last MWh, the price and the net volume.
+
+**What we compared with.** The prices on Elexon's Insights service, which it works out again the day after. They are not a settlement run, and a run can give a different price later.
+
+### Days from November 2024, every action at every step
+
+We compared 105 days up to December 2026: 5,040 half hours and 1,285,382 actions. A half hour matches only if the price, the net volume, what was left of every action after each step and the price it counted at all do, to within 0.00001 pounds and 0.00001 MWh.
+
+| Days | Half hours | Match at every step | Price matches |
+|---|---|---|---|
+| 19 that we wrote the code against | 912 | 909 | 912 |
+| 60 drawn at random | 2,880 | 2,864 | 2,879 |
+| 6 more: every other day with a price above £500 or a price adjuster | 288 | 284 | 288 |
+| 20 drawn at random after the last change to the code | 960 | 958 | 960 |
+| **All** | **5,040** | **5,015** | **5,039** |
+
+The second and third rows were new to the code when we first ran them. We changed it afterwards, to make it exact, so only the last row is a test on days it had never seen.
+
+| Half hours with | Number |
+|---|---|
+| a short system, a long one | 2,290 and 2,749 |
+| a replacement price in the last MWh | 1,344 |
+| only the market price left to set the price | 640 |
+| a price below zero | 236 |
+| a price above £500 | 30 |
+| a price adjuster | 27 |
+| reserve (STOR) priced at the scarcity price | 4 |
+
+**The 25 that differ** all turn on the size limit. Instructions on one offer or bid are added up, and dropped if they come to less than 0.1 MWh. In each of these half hours, a few of them come to 0.1 MWh or a hair less.
+
+- In 11, three or four instructions come to exactly 0.1 MWh. We keep them, and Elexon's figures leave them out. One price differs because of it, by 17p.
+- In 14, two or three come to less than 0.1 MWh by under 0.00000000000000001, as Elexon prints them. We leave them out, and Elexon's figures keep them. No price differs.
+
+We know that the figures differ, not why. Elexon may work from more digits than it prints, or add them up in another way. The same volumes always come out the same way: 0.0333 three times is left out on all four occasions, and 0.0167, 0.0333 and 0.05 are kept on all 43.
+
+**How we read Elexon's volumes.** The library compares the digits it is given with the limit, exactly. Elexon prints a thirtieth of a MWh as 0.033333333333333333, and three of those are less than 0.1. So the comparison script undoes the rounding where it can tell what the number was. Instructions are in whole MW and whole minutes, so against a level plan a volume is a whole number of 120ths of a MWh. A printed volume within 0.000000000001 MWh of one is taken to be that number, to 28 digits and rounded up, so that three thirtieths are not less than a tenth. About 80% of them are. The others are used as printed, and they are behind the 14 above. With no such step, 3,836 of the 4,080 half hours in the first three rows match at every step, and 4,070 prices do.
+
+### Days before November 2024, totals only
+
+This is weaker evidence. We compared the price and the net volume, not each action, on 30 days back to November 2018: 20 drawn at random, four around the change of size limit in 2019, and six with some of the highest and lowest prices. Of 1,438 half hours, 1,425 prices match to within a penny. The other 13:
+
+- On 1 April 2019 the size limit fell from 1 MWh to 0.1 MWh. In the first half of that day, Elexon's figures still use the old one. That changes one price, and the net volume in eleven half hours.
+- Elexon's service has no market index price for 21 November 2020. Eleven half hours needed one. We count those as not matching, because no price is not a price of zero.
+- For the last half hour of that day it lists the actions twice, so the library refuses them.
+
+Every other net volume matches to within 0.01 MWh, except in one half hour of 1 December 2018. A unit there has no name in Elexon's data, so we can't tell which instructions to add together.
+
+Until about the end of 2023, Elexon's figures also shared the netting equally between all the actions that had lost their price. Since then they go by price, as the Code says. It can't change the system price, because those actions all get the same replacement price.
+
+### What never came up
+
+An action with no price. Only the hand-worked cases cover it.
+
+### To repeat it
+
+No account is needed, and [`checks/gb_system_price.json`](checks/gb_system_price.json) lists every day with its result.
+
+```
+uv run python tools/check_system_price.py 2026-12-07            # one day, every step
+uv run python tools/check_system_price.py --totals 2021-01-08   # an older day
+uv run python tools/check_system_price.py --sample recent       # all 105 days, over 10,000 requests
+```
+
+Nine of the half hours are in `observations/`, and the tests check them at every step. So is one of those that differ.
+
 ## Precision
 
-Money and volumes are `Decimal`. Accepted volumes are worked out in exact fractions, and an answer that never ends, such as a third, comes back to 28 digits. A conversion gives you a `Decimal` if you give it one, and a `float` if you give it an `int` or a `float`.
+Money and volumes are `Decimal`. Accepted volumes and system prices are worked out in exact fractions, with no tolerance anywhere, and an answer that never ends, such as a third, comes back to 28 digits. Payments and charges are worked out to 28 digits. None of these depend on the precision your program has set for `Decimal`. The conversions do, like any other sum. A conversion gives you a `Decimal` if you give it one, and a `float` if you give it an `int` or a `float`.

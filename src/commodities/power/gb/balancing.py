@@ -25,11 +25,12 @@ import datetime as dt
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from decimal import Context, Decimal
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from itertools import combinations, pairwise
 
-from commodities._checks import require_aware, require_decimal
+from commodities._checks import require_above_zero, require_aware, require_decimal, require_int, require_once
+from commodities._numbers import PRECISION, ZERO, to_decimal
 from commodities.power.gb import SettlementPeriod
 
 __all__ = [
@@ -45,13 +46,6 @@ __all__ = [
     "cashflow",
     "non_delivery",
 ]
-
-ZERO = Decimal(0)
-
-
-def _require_int(value: int, name: str) -> None:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise TypeError(f"{name} must be an int, not {type(value).__name__}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +89,7 @@ class BidOffer:
     bid_price: Decimal
 
     def __post_init__(self) -> None:
-        _require_int(self.number, "number")
+        require_int(self.number, "number")
         for name in ("mw", "offer_price", "bid_price"):
             require_decimal(getattr(self, name), name)
         if self.number == 0:
@@ -120,7 +114,7 @@ class Acceptance:
     ramps: tuple[Ramp, ...]
 
     def __post_init__(self) -> None:
-        _require_int(self.number, "number")
+        require_int(self.number, "number")
         object.__setattr__(self, "ramps", _in_order(self.ramps, f"acceptance {self.number}"))
 
 
@@ -152,7 +146,7 @@ class AcceptedPair:
     bid_volume: Decimal = ZERO
 
     def __post_init__(self) -> None:
-        _require_int(self.number, "number")
+        require_int(self.number, "number")
         for name in ("offer_price", "offer_volume", "bid_price", "bid_volume"):
             require_decimal(getattr(self, name), name)
         if self.offer_volume < 0:
@@ -190,17 +184,14 @@ class NonDelivery:
     @property
     def charge(self) -> Decimal:
         """Pounds taken from the unit: zero or more, for a loss multiplier above zero."""
-        return sum((line.charge for line in self.lines), ZERO)
+        with localcontext(PRECISION):
+            return sum((line.charge for line in self.lines), ZERO)
 
 
 def _checked(pairs: Iterable[AcceptedPair], loss_multiplier: Decimal) -> tuple[AcceptedPair, ...]:
-    require_decimal(loss_multiplier, "loss_multiplier")
-    if loss_multiplier <= 0:
-        raise ValueError(f"loss_multiplier must be above zero, not {loss_multiplier}")
+    require_above_zero(loss_multiplier, "loss_multiplier")
     pairs = tuple(pairs)
-    numbers = [pair.number for pair in pairs]
-    if len(set(numbers)) != len(numbers):
-        raise ValueError(f"each pair must appear once, not {sorted(numbers)}")
+    require_once((pair.number for pair in pairs), "pair")
     return pairs
 
 
@@ -343,9 +334,8 @@ def accepted_volumes(
         raise ValueError(f"the plan must cover the whole period, {period.start} to {period.end}")
     pairs = tuple(sorted(pairs, key=lambda pair: pair.number))
     issued = sorted(acceptances, key=lambda acceptance: acceptance.number)
-    for name, numbers in (("pair", [p.number for p in pairs]), ("acceptance", [a.number for a in issued])):
-        if len(set(numbers)) != len(numbers):
-            raise ValueError(f"each {name} must appear once, not {sorted(numbers)}")
+    require_once((pair.number for pair in pairs), "pair")
+    require_once((acceptance.number for acceptance in issued), "acceptance")
 
     offers: defaultdict[tuple[int, int], Fraction] = defaultdict(Fraction)
     bids: defaultdict[tuple[int, int], Fraction] = defaultdict(Fraction)
@@ -353,12 +343,12 @@ def accepted_volumes(
         (offers if moved > 0 else bids)[acceptance, pair] += moved
 
     lines = tuple(
-        AcceptedLine(acceptance, pair, _decimal(offers[acceptance, pair]), _decimal(bids[acceptance, pair]))
+        AcceptedLine(acceptance, pair, to_decimal(offers[acceptance, pair]), to_decimal(bids[acceptance, pair]))
         for acceptance, pair in sorted({*offers, *bids})
     )
 
     def total(side: dict[tuple[int, int], Fraction], pair: int) -> Decimal:
-        return _decimal(sum((volume for (_, number), volume in side.items() if number == pair), Fraction(0)))
+        return to_decimal(sum((volume for (_, number), volume in side.items() if number == pair), Fraction(0)))
 
     submitted = {pair.number: pair for pair in pairs}
     return AcceptedVolumes(
@@ -376,10 +366,6 @@ def accepted_volumes(
     )
 
 
-def _decimal(value: Fraction) -> Decimal:
-    return Context(prec=28).divide(Decimal(value.numerator), Decimal(value.denominator))
-
-
 def cashflow(pairs: Iterable[AcceptedPair], *, loss_multiplier: Decimal) -> Decimal:
     """What the unit is paid for its accepted offers and bids, before any non-delivery charge (3.10 and 3.11).
 
@@ -391,13 +377,15 @@ def cashflow(pairs: Iterable[AcceptedPair], *, loss_multiplier: Decimal) -> Deci
     >>> cashflow([AcceptedPair(-1, bid_price=Decimal(30), bid_volume=Decimal(-10))], loss_multiplier=Decimal(1))
     Decimal('-300')
     """
-    return sum(
-        (
-            (pair.offer_volume * pair.offer_price + pair.bid_volume * pair.bid_price) * loss_multiplier
-            for pair in _checked(pairs, loss_multiplier)
-        ),
-        ZERO,
-    )
+    pairs = _checked(pairs, loss_multiplier)
+    with localcontext(PRECISION):
+        return sum(
+            (
+                (pair.offer_volume * pair.offer_price + pair.bid_volume * pair.bid_price) * loss_multiplier
+                for pair in pairs
+            ),
+            ZERO,
+        )
 
 
 def non_delivery(
@@ -444,22 +432,23 @@ def non_delivery(
     ):
         require_decimal(value, name)
 
-    shortfall = expected_volume - metered_volume
-    offer_volume = min(max(shortfall, ZERO), sum((pair.offer_volume for pair in pairs), ZERO))
-    bid_volume = max(min(shortfall, ZERO), sum((pair.bid_volume for pair in pairs), ZERO))
+    with localcontext(PRECISION):
+        shortfall = expected_volume - metered_volume
+        offer_volume = min(max(shortfall, ZERO), sum((pair.offer_volume for pair in pairs), ZERO))
+        bid_volume = max(min(shortfall, ZERO), sum((pair.bid_volume for pair in pairs), ZERO))
 
-    lines = []
-    left = offer_volume
-    for pair in sorted(pairs, key=lambda pair: pair.offer_price, reverse=True):
-        if volume := min(pair.offer_volume, left):
-            spread = max(pair.offer_price - system_buy_price, ZERO)
-            lines.append(NonDeliveryLine(pair.number, "offer", volume, volume * spread * loss_multiplier))
-            left -= volume
-    left = bid_volume
-    for pair in sorted(pairs, key=lambda pair: pair.bid_price):
-        if volume := max(pair.bid_volume, left):
-            spread = min(pair.bid_price - system_sell_price, ZERO)
-            # Adding zero turns the -0 of a free undelivered bid into 0.
-            lines.append(NonDeliveryLine(pair.number, "bid", volume, volume * spread * loss_multiplier + ZERO))
-            left -= volume
-    return NonDelivery(offer_volume, bid_volume, tuple(lines))
+        lines = []
+        left = offer_volume
+        for pair in sorted(pairs, key=lambda pair: pair.offer_price, reverse=True):
+            if volume := min(pair.offer_volume, left):
+                spread = max(pair.offer_price - system_buy_price, ZERO)
+                lines.append(NonDeliveryLine(pair.number, "offer", volume, volume * spread * loss_multiplier))
+                left -= volume
+        left = bid_volume
+        for pair in sorted(pairs, key=lambda pair: pair.bid_price):
+            if volume := max(pair.bid_volume, left):
+                spread = min(pair.bid_price - system_sell_price, ZERO)
+                # Adding zero turns the -0 of a free undelivered bid into 0.
+                lines.append(NonDeliveryLine(pair.number, "bid", volume, volume * spread * loss_multiplier + ZERO))
+                left -= volume
+        return NonDelivery(offer_volume, bid_volume, tuple(lines))

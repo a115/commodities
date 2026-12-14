@@ -1,6 +1,6 @@
 # commodities
 
-A Python library for the market rules that are easy to get wrong: which half hour a trade belongs to, how long a gas day lasts when the clocks change, and what a battery or power station is paid when the grid operator calls on it.
+A Python library for the market rules that are easy to get wrong: which half hour a trade belongs to, how long a gas day lasts when the clocks change, and what a battery or power station is paid when the grid operator calls on it, and what it costs to be out of balance.
 
 We want it to cover the rules of commodity markets around the world. Electricity and gas in Great Britain come first.
 
@@ -115,21 +115,53 @@ result = non_delivery(
 result.charge  # Decimal('60')
 ```
 
-It was 3 MWh short. Each of those was sold at £120. The system price, which is what it costs to be out of balance, was £100. So it gives back £20 for each one. There are two system prices, one for buying and one for selling, and they are normally the same.
+It was 3 MWh short. Each of those was sold at £120. The system price, which is what it costs to be out of balance, was £100. So it gives back £20 for each one. There are two system prices, one for buying and one for selling, and they are normally the same. The next section shows where they come from.
+
+## The system price, and why it was that
+
+A company that sells 50 MWh and delivers 45 has to pay for the other 5. It pays the system price, which changes every half hour. The price comes from what the grid operator paid to keep the country in balance: roughly, the dearest 1 MWh it had to buy, or to sell.
+
+Say it bought from A, B and C, and sold to D. It chose A for its place on the grid and not for its price, so A is flagged:
+
+```python
+from commodities.power.gb.imbalance import Action, imbalance_cashflow, system_price
+
+result = system_price(
+    date(2026, 12, 1),
+    [
+        Action("A", volume=D(30), price=D(150), flagged=True),
+        Action("B", volume=D(10), price=D(95)),
+        Action("C", volume=D(30), price=D(80)),
+        Action("D", volume=D(-25), price=D(40)),
+    ],
+    market_price=D(70),
+)
+
+result.price  # Decimal('95')
+result.net_volume  # Decimal('45')
+[action.netted for action in result.actions]  # [Decimal('25'), Decimal('0'), Decimal('0'), Decimal('-25')]
+```
+
+The 25 MWh sold to D cancels 25 MWh of the dearest purchase, A. That leaves the operator 45 MWh short, and 5 of those came from A. But A was flagged, and dearer than anything that wasn't, so its £150 doesn't count. It gets £95, the price of the dearest action that does. So the last MWh cost £95.
+
+Each action comes back with the volume that went at each step, so you can compare it with Elexon's list, or with your own system's, and find the first step where they part. To see what the price would have been without one action, leave it out and call the function again.
+
+`imbalance_cashflow(D(-5), price=result.price)` is what the company above is paid: -475, so it pays £475.
 
 ### Where to get the numbers
 
 | You need | Where it is |
 |---|---|
 | Plans, offers and instructions | [Elexon's Insights service](https://bmrs.elexon.co.uk/), free and with no account. Elexon runs the settlement of Britain's electricity market. You can copy the code that loads them from [this script](https://github.com/a115/commodities/blob/main/tools/check_accepted_volumes.py). |
-| System prices | The same service |
+| System prices, and the actions behind them | The same service, loaded by [this script](https://github.com/a115/commodities/blob/main/tools/check_system_price.py). Elexon publishes a first list within the hour, and a fuller one the next day |
 | Expected and metered volumes, and loss multipliers | Elexon's settlement files, which need an account |
 
 Use Elexon's own figure for the expected volume. In real settlement it can include other services, so it isn't always the plan plus the instructions.
 
 ### What this doesn't tell you
 
-- It works out the payment and the charge, not the whole settlement statement.
+- It works out payments, charges and prices, not the whole settlement statement.
+- The system price needs each action's flags. You take those from Elexon: the library doesn't work them out. It covers days from 1 November 2018.
 - The money goes to the company that represents the battery in the market. What the owner gets depends on their contract.
 - If you leave out an instruction, or the last of the offers, it can't tell. Include any instruction that was issued earlier and still applies.
 - It doesn't cover Replacement Reserve, a service that ended in these rules on 29 October 2026.
@@ -154,6 +186,8 @@ Nothing is rounded to the penny, because how to round is up to your contract.
 |---|---|---|
 | Settlement periods | The 9,359 periods Elexon published for 195 days from 2016 to 2026, including every clock change | All match |
 | How much of each offer and bid was accepted | Elexon's volumes for every power station, wind farm, battery and other unit that had an instruction, on 45 days in 2026: 170,609 half hours, counting each unit separately | All match to within 0.001 MWh, after one change to follow Elexon's order |
+| System prices | Elexon's price, and what was left of every action after each step, on 105 days from November 2024 to December 2026: 5,040 half hours and over a million actions | 5,015 match at every step. In the other 25 our calculation differs from Elexon's published figures at the 0.1 MWh size limit. One price differs, by 17p |
+| System prices, older days | Elexon's price and net volume only, on 30 days from November 2018 to July 2024 | 1,425 of 1,438 prices match to within a penny |
 | Payments and charges | Elexon's results for the batteries we follow, from November 2023 to November 2026: over a million half hours, counting each unit separately | All match, allowing for the rounding in Elexon's files |
 | Gas days and therms | Examples worked out by hand from the official rules | All match |
 
@@ -173,7 +207,7 @@ This library is not certified or endorsed by Elexon. If you find a rule we have 
 
 You can use our test cases without using the library. [Each release](https://github.com/a115/commodities/releases) has them in one zip file, and [the guide](https://github.com/a115/commodities/blob/main/TEST-FILES.md) explains every field, with examples for Excel and Java.
 
-Start with [`cases/gb.json`](https://github.com/a115/commodities/blob/main/cases/gb.json). We worked out those answers by hand from the official rules, and nearly all of them say why. There is also [a spreadsheet of settlement periods](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) around every clock change from 2024 to 2027.
+Start with [`cases/gb.json`](https://github.com/a115/commodities/blob/main/cases/gb.json). We worked out those answers by hand from the official rules, and nearly all of them say why. [`observations/`](https://github.com/a115/commodities/tree/main/observations) has real half hours as Elexon published them. There is also [a spreadsheet of settlement periods](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) around every clock change from 2024 to 2027.
 
 ## What comes next
 

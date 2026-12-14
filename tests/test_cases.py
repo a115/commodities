@@ -31,6 +31,7 @@ from commodities.power.gb.balancing import (
     non_delivery,
 )
 
+ZERO = Decimal(0)
 CASES = json.loads((Path(__file__).resolve().parent.parent / "cases" / "gb.json").read_text(encoding="utf-8"))
 date, instant = dt.date.fromisoformat, dt.datetime.fromisoformat
 
@@ -159,6 +160,18 @@ def test_accepted_volumes_ignore_the_callers_decimal_context() -> None:
     with localcontext(prec=6):
         line = accepted_volumes(ORDINARY, plan=plan, pairs=[], acceptances=[Acceptance(1, ramps)]).lines[0]
     assert str(line.offer_volume) == "0.3333333333333333333333333333"
+
+
+def test_payments_ignore_the_callers_decimal_context() -> None:
+    pair = AcceptedPair(1, offer_price=Decimal("98.7654"), offer_volume=Decimal("1.234567"))
+    prices = {"system_buy_price": Decimal(50), "system_sell_price": Decimal(50), "loss_multiplier": Decimal("0.98765")}
+    with localcontext(prec=4):
+        paid = cashflow([pair], loss_multiplier=Decimal("0.98765"))
+        charge = non_delivery(
+            [pair, AcceptedPair(2)], expected_volume=pair.offer_volume, metered_volume=ZERO, **prices
+        ).charge
+    assert paid == Decimal("98.7654") * Decimal("1.234567") * Decimal("0.98765")
+    assert charge == Decimal("48.7654") * Decimal("1.234567") * Decimal("0.98765")
 
 
 def accepted(case: Any) -> list[AcceptedPair]:

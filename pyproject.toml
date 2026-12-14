@@ -1,13 +1,13 @@
 [project]
 name = "commodities"
-version = "0.4.0"
-description = "The rules of commodity markets, as tested Python code: delivery calendars, units, settlement volumes and payments. Each rule has its source, and test cases for any system. Starting with power and gas in Great Britain."
+version = "0.5.0"
+description = "The rules of commodity markets, as tested Python code: delivery calendars, units, settlement volumes, prices and payments. Each rule has its source, and test cases for any system. Starting with power and gas in Great Britain."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "A115 Limited" }]
-keywords = ["commodities", "commodity markets", "energy trading", "ETRM", "CTRM", "settlement", "electricity", "natural gas", "settlement period", "Balancing Mechanism", "gas day", "Elexon", "NBP"]
+keywords = ["commodities", "commodity markets", "energy trading", "ETRM", "CTRM", "settlement", "electricity", "natural gas", "settlement period", "Balancing Mechanism", "system price", "imbalance price", "gas day", "Elexon", "NBP"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

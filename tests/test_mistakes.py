@@ -5,7 +5,7 @@ An independent review found that the first cases let some of these through. This
 
 import datetime as dt
 import json
-import sys
+from collections.abc import Callable
 from contextlib import suppress
 from decimal import Decimal
 from pathlib import Path
@@ -18,7 +18,6 @@ from commodities.power.gb import SettlementPeriod, balancing
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = json.loads((ROOT / "cases" / "gb.json").read_text(encoding="utf-8"))
-SOURCE = Path(balancing.__file__).read_text(encoding="utf-8")
 
 # What the mistake is: the code to replace, and what to put there instead.
 MISTAKES = {
@@ -48,17 +47,17 @@ MISTAKES = {
     "pairs side by side, not stacked": [("reach += Fraction(pair.mw)", "reach = Fraction(pair.mw)")],
     "an offer and a bid on one pair netted off": [
         (
-            "_decimal(offers[acceptance, pair]), _decimal(bids[acceptance, pair])",
+            "to_decimal(offers[acceptance, pair]), to_decimal(bids[acceptance, pair])",
             "*_net(offers, bids, acceptance, pair)",
         ),
         (
-            "def _decimal(",
+            "def cashflow(",
             """def _net(offers, bids, *key):
     both = offers[key] + bids[key]
-    return _decimal(max(both, Fraction(0))), _decimal(min(both, Fraction(0)))
+    return to_decimal(max(both, Fraction(0))), to_decimal(min(both, Fraction(0)))
 
 
-def _decimal(""",
+def cashflow(""",
         ),
     ],
     "pairs that stay still while the plan moves": [
@@ -161,12 +160,5 @@ def test_the_rules_as_written_pass() -> None:
 
 
 @pytest.mark.parametrize("mistake", MISTAKES)
-def test_each_mistake_is_caught(mistake: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    source = SOURCE
-    for right, wrong in MISTAKES[mistake]:
-        assert source.count(right) == 1, "the rules have been rewritten: put this mistake in again"
-        source = source.replace(right, wrong)
-    module = ModuleType("balancing_with_a_mistake")
-    monkeypatch.setitem(sys.modules, module.__name__, module)
-    exec(compile(source, mistake, "exec"), module.__dict__)  # noqa: S102 (our own source, with one mistake put in)
-    assert failures(module)
+def test_each_mistake_is_caught(mistake: str, planted: Callable[..., ModuleType]) -> None:
+    assert failures(planted(balancing, MISTAKES[mistake]))

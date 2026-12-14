@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime as dt
 import math
 import numbers
+from collections import Counter
+from collections.abc import Iterable
 from decimal import Decimal
 
 
@@ -41,3 +43,21 @@ def require_decimal(value: Decimal, name: str) -> None:
     if not isinstance(value, Decimal):
         raise TypeError(f"{name} must be a Decimal, not {type(value).__name__}")
     require_number(value, name)
+
+
+def require_int(value: int, name: str) -> None:
+    """Refuses True and False, which Python counts as 1 and 0."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{name} must be an int, not {type(value).__name__}")
+
+
+def require_above_zero(value: Decimal, name: str) -> None:
+    require_decimal(value, name)
+    if value <= 0:
+        raise ValueError(f"{name} must be above zero, not {value}")
+
+
+def require_once(keys: Iterable[object], name: str) -> None:
+    """Refuses a repeat, which would be counted twice."""
+    if repeats := [key for key, times in Counter(keys).items() if times > 1]:
+        raise ValueError(f"each {name} must appear once, not {repeats[0]} again")
