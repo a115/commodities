@@ -53,6 +53,9 @@ show_missing = true
 [tool.ruff]
 line-length = 120
 
+[tool.ruff.format]
+docstring-code-format = true # the examples in docstrings too
+
 [tool.ruff.lint]
 # Every rule, so that a new one applies unless someone gives a reason against it here.
 select = ["ALL"]
