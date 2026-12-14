@@ -20,6 +20,7 @@ from typing import overload
 from zoneinfo import ZoneInfo
 
 from commodities._checks import require_aware, require_date, require_int, require_number
+from commodities._clock import clock_time
 
 __all__ = ["PERIOD_LENGTH", "TIMEZONE", "SettlementPeriod", "mw_to_mwh", "period_count", "settlement_periods"]
 
@@ -28,7 +29,7 @@ PERIOD_LENGTH = dt.timedelta(minutes=30)
 
 
 def _midnight(day: dt.date) -> dt.datetime:
-    return dt.datetime.combine(day, dt.time(0), TIMEZONE).astimezone(dt.UTC)
+    return clock_time(day, 0, TIMEZONE)
 
 
 def period_count(settlement_date: dt.date) -> int:

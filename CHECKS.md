@@ -4,10 +4,13 @@ For each rule, this page says where it is written, what we compared our answers 
 
 ## Where the rules are written
 
-Most of the electricity rules are in the Balancing and Settlement Code (the BSC), which Elexon publishes.
+Most of the British electricity rules are in the Balancing and Settlement Code (the BSC), which Elexon publishes.
 
 | Rule | Covers | Source |
 |---|---|---|
+| German contract hours | The hours in force on 20 November 2026 | [EEX Contract Specifications 0106a](https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf), 1.1.3, 1.1.5 and 1.1.7 |
+| British contract hours | The contracts by calendar month. Read on 14 December 2026 | [ICE Futures Europe, Section W](https://www.ice.com/publicdocs/contractregs/33_SECTION_W.pdf), "Delivery Day", "Month Contract" and "Quarter Contract"; the specifications of [base](https://www.ice.com/products/20788778) and [peak](https://www.ice.com/products/20799523) |
+| EFA blocks and the British weekend | | Platts' power methodology, in [a 2008 paper to the European regulators](https://www.esma.europa.eu/sites/default/files/Platts_1.pdf). We could not read the current edition |
 | Settlement days and periods | Any date. Future ones follow today's clock-change law | [BSC Section X](https://bscdocs.elexon.co.uk/bsc/bsc-section-x-2-technical-glossary), Annex X-1 and Annex X-2 paragraph 4.3 |
 | Accepted volumes | Section T as in force from 29 October 2026, without Replacement Reserve | [BSC Section T](https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges), paragraphs 3.1 to 3.9; [Section Q](https://bscdocs.elexon.co.uk/bsc/bsc-section-q-balancing-mechanism-activities), paragraphs 4.1 and 5.3.1 |
 | Payments and non-delivery charges | The same | Section T, paragraphs 3.10, 3.11 and 4.8 |
@@ -15,7 +18,24 @@ Most of the electricity rules are in the Balancing and Settlement Code (the BSC)
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
 
-Every rule also has cases in `cases/gb.json`, worked out by hand from the source. The library never writes that file. For the Balancing Mechanism and system price rules, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+
+## Contract hours
+
+**Germany.** Since 1 October 2025 the day-ahead auction has been in quarter hours. We compared every one up to 13 December 2026: 42,148 on 439 days, with 92 and 100 on the days the clocks changed. All match. The times come from the Bundesnetzagentur (SMARD.de), through energy-charts.info.
+
+**Britain.** NESO, the grid operator, buys frequency response in EFA blocks, and publishes when each one starts and ends. We compared all 11,490 from 16 September 2021 to 13 December 2026. All match. The first 4,668 give the day and number of the block, so they also show that a delivery day is named after the day it ends on. The other 6,822 are in UTC. They include three blocks of 3 hours and three of 5, when the clocks changed.
+
+That checks the days, the blocks and the clock changes. We have not compared peak and off-peak hours with published data. Those rest on the exchanges' rules, the hand-worked cases and a second way of counting: the tests read the local clock at every quarter hour around some random days, and must find the same ones. They also check that the parts of a contract always add up to the whole.
+
+**What to watch for**
+
+- EEX also lists British power futures. Its general rule gives their base as midnight to midnight local time, which isn't what ICE does. They are not covered.
+- ICE's older British contracts follow the EFA calendar, with months of four or five weeks. They are not covered.
+- Off-peak here is all of base without peak, weekends included. Some people mean only the nights, 19:00 to 07:00 in Britain.
+- Weeks are numbered by ISO 8601. The exchanges' rules say Monday to Sunday, not how to number them.
+
+To repeat it: `uv run python tools/check_delivery.py`. [`checks/power_delivery.json`](checks/power_delivery.json) has the results.
 
 ## Settlement periods
 

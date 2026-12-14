@@ -1,6 +1,6 @@
 {
- "written_by": "commodities 0.5.0, with timezone data 2026f",
- "kind": "generated: these show what the library answers. Answers worked out by hand are in cases/gb.json.",
+ "written_by": "commodities 0.6.0, with timezone data 2026f",
+ "kind": "generated: these show what the library answers. Answers worked out by hand are in cases/.",
  "rule": "GB settlement periods: 30 minutes, numbered from 1 at midnight UK time. The end is not included.",
  "source": "BSC Section X, Annex X-1 (Settlement Day) and Annex X-2 paragraph 4.3 (Settlement Period)",
  "days": [

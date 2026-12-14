@@ -1,16 +1,59 @@
 # commodities
 
-A Python library for the market rules that are easy to get wrong: which half hour a trade belongs to, how long a gas day lasts when the clocks change, and what a battery or power station is paid when the grid operator calls on it, and what it costs to be out of balance.
+The market rules that every energy trading system has to get right, as tested Python code. How many hours are in a March contract? Which half hour does a trade belong to? What is a battery paid when the grid operator calls on it?
 
-We want it to cover the rules of commodity markets around the world. Electricity and gas in Great Britain come first.
+- **If you write software:** use the library, and stop working these rules out yourself.
+- **If you already have a system:** check it against our test files, whatever language it is written in. They come [with each release](#test-your-own-system), and nearly every hand-worked answer says why.
 
-We compared its electricity answers with the official published ones, and [show the results](#how-we-checked-it). It also comes with worked examples that you can use to test your own system, whatever language that is written in.
+It covers power contracts in Germany and Great Britain, and British gas days, settlement and balancing payments. We compared most of the electricity answers with official published figures, and [show what we did and did not compare](#how-we-checked-it).
 
 ```
 pip install commodities
 ```
 
 It needs Python 3.11 or later. The library is new, so a name may still change before version 1.0. The [changelog](https://github.com/a115/commodities/blob/main/CHANGELOG.md) will say when one does.
+
+## How many hours is that contract?
+
+Power is sold for a stretch of time, such as a month, at a constant rate. *Base* is every hour. *Peak* is the working part of each weekday. To turn 10 MW into energy, you need the number of hours.
+
+```python
+from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, month, winter
+
+march = month(2027, 3)
+EEX_GERMANY.base(march).hours  # 743, not 744, because the clocks go forward
+EEX_GERMANY.peak(march).hours  # 276, which is 23 weekdays of 12 hours
+EEX_GERMANY.offpeak(march).hours  # 467, the nights and weekends
+EEX_GERMANY.base(march).mwh(10)  # 7430
+```
+
+The hours belong to the exchange's contract, not to the country, so each set is named after its exchange:
+
+| | Base | Peak, Monday to Friday |
+|---|---|---|
+| `EEX_GERMANY`, the German futures on EEX | 00:00 to 24:00 | 08:00 to 20:00 |
+| `ICE_BRITAIN`, the British futures on ICE | 23:00 the evening before, to 23:00 | 07:00 to 19:00 |
+
+Public holidays count like any other weekday. Midnight in Berlin is 23:00 in London, so these two cover exactly the same hours. But a British *settlement* day starts at midnight, so a British contract starts an hour before its first settlement day:
+
+```python
+from commodities.power.gb import SettlementPeriod
+
+january = ICE_BRITAIN.base(month(2027, 1))
+half_hours = [SettlementPeriod.containing(half_hour.start) for half_hour in january.split(30)]
+half_hours[0].settlement_date  # datetime.date(2026, 12, 31)
+half_hours[0].number  # 47
+```
+
+As well as `month` there are `days`, `week`, `weekend`, `quarter`, `summer`, `winter` and `year`. They only list dates, so you can pass any dates you like. `split(15)` gives every quarter hour, and `intervals` gives each unbroken stretch. For other shapes, say which hours you want:
+
+```python
+weekdays = [day for day in march if day.weekday() < 5]
+EEX_GERMANY.block(weekdays, 6, 22).hours  # 368, EEX's extended peak
+len(winter(2027))  # 183, from October 2027 to March 2028
+```
+
+`efa_block` gives the six four-hour blocks that the British day is traded in.
 
 ## Half hours, and the days with 46 or 50 of them
 
@@ -184,40 +227,45 @@ Nothing is rounded to the penny, because how to round is up to your contract.
 
 | What | Compared with | Result |
 |---|---|---|
+| German delivery days | Every quarter hour of Germany's day-ahead auction since it moved to quarter hours: 42,148 of them, on 439 days | All match |
+| British delivery days and EFA blocks | Every block in which the grid operator bought frequency response, from September 2021 to December 2026: 11,490 of them | All match |
 | Settlement periods | The 9,359 periods Elexon published for 195 days from 2016 to 2026, including every clock change | All match |
 | How much of each offer and bid was accepted | Elexon's volumes for every power station, wind farm, battery and other unit that had an instruction, on 45 days in 2026: 170,609 half hours, counting each unit separately | All match to within 0.001 MWh, after one change to follow Elexon's order |
 | System prices | Elexon's price, and what was left of every action after each step, on 105 days from November 2024 to December 2026: 5,040 half hours and over a million actions | 5,015 match at every step. In the other 25 our calculation differs from Elexon's published figures at the 0.1 MWh size limit. One price differs, by 17p |
 | System prices, older days | Elexon's price and net volume only, on 30 days from November 2018 to July 2024 | 1,425 of 1,438 prices match to within a penny |
 | Payments and charges | Elexon's results for the batteries we follow, from November 2023 to November 2026: over a million half hours, counting each unit separately | All match, allowing for the rounding in Elexon's files |
-| Gas days and therms | Examples worked out by hand from the official rules | All match |
+| Peak and off-peak hours, gas days and therms | Examples worked out by hand from the official rules. We have not compared these with published data | All match |
 
 We have not compared payments for anything other than batteries. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the details and the change we made.
 
-You can repeat the second check for any day. You need [uv](https://docs.astral.sh/uv/), which runs Python projects:
+You can repeat these checks. You need [uv](https://docs.astral.sh/uv/), which runs Python projects:
 
 ```
 git clone https://github.com/a115/commodities
 cd commodities
+uv run python tools/check_delivery.py
 uv run python tools/check_accepted_volumes.py 2026-12-07
 ```
 
-This library is not certified or endorsed by Elexon. If you find a rule we have wrong, please [open an issue](https://github.com/a115/commodities/issues) and tell us where the rule is written down.
+This library is not certified or endorsed by Elexon, EEX, ICE or NESO. If you find a rule we have wrong, please [open an issue](https://github.com/a115/commodities/issues) and tell us where the rule is written down.
 
 ## Test your own system
 
 You can use our test cases without using the library. [Each release](https://github.com/a115/commodities/releases) has them in one zip file, and [the guide](https://github.com/a115/commodities/blob/main/TEST-FILES.md) explains every field, with examples for Excel and Java.
 
-Start with [`cases/gb.json`](https://github.com/a115/commodities/blob/main/cases/gb.json). We worked out those answers by hand from the official rules, and nearly all of them say why. [`observations/`](https://github.com/a115/commodities/tree/main/observations) has real half hours as Elexon published them. There is also [a spreadsheet of settlement periods](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) around every clock change from 2024 to 2027.
+Start with [the cases](https://github.com/a115/commodities/tree/main/cases). We worked out those answers by hand from the official rules, and nearly all of them say why. [`observations/`](https://github.com/a115/commodities/tree/main/observations) has real days as they were published. There are two spreadsheets: [the hours in every month, quarter, season and year](https://github.com/a115/commodities/blob/main/vectors/power_delivery_hours.csv) from 2026 to 2031, and [settlement periods](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) around every clock change from 2024 to 2027.
 
 ## What comes next
 
-Other markets will follow the same pattern: the commodity, then the country, as in `commodities.power.gb`. We add a rule only when we can point to where it is written and check the answers. Price data, forecasts and trading strategies are for other libraries.
+We want to cover the rules of commodity markets around the world, and what comes next depends on what people need. **Which calculation do you keep having to write yourself?** [Tell us in an issue](https://github.com/a115/commodities/issues).
+
+We add a rule only when we can point to where it is written and check the answers. Price data, forecasts and trading strategies are for other libraries.
 
 If you'd like to help, [CONTRIBUTING.md](https://github.com/a115/commodities/blob/main/CONTRIBUTING.md) says what a change needs.
 
 ## Other libraries
 
-[efaciency](https://github.com/capcir/efaciency) also covers British settlement periods, and EFA blocks, the four-hour blocks that power is traded in. [sp2ts](https://github.com/SheffieldSolar/sp2ts) converts between settlement periods and times. [portfolyo](https://github.com/rwijtvliet/portfolyo) works with whole portfolios of power and gas.
+[efaciency](https://github.com/capcir/efaciency) also covers British settlement periods and EFA blocks. [sp2ts](https://github.com/SheffieldSolar/sp2ts) converts between settlement periods and times. [portfolyo](https://github.com/rwijtvliet/portfolyo) works with whole portfolios of power and gas.
 
 ## Licence
 

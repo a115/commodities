@@ -1,5 +1,17 @@
 # Changes
 
+## 0.6.0, not released yet
+
+New: `commodities.power.delivery`, the hours that a power contract covers in Germany and Great Britain.
+
+- `EEX_GERMANY` and `ICE_BRITAIN` give the hours of `base`, `peak`, `offpeak` or any `block` of hours, over any days. They are named after the exchange because the hours belong to the contract, not to the country.
+- The answer has `hours`, `mwh`, `start`, `end`, each unbroken stretch in `intervals`, and every quarter hour, half hour or hour with `split`. It is right on the days the clocks change.
+- `days`, `week`, `weekend`, `month`, `quarter`, `summer`, `winter` and `year` list the days. `efa_block` gives the six blocks of the British day.
+- `cases/power_delivery.json` has hand-worked cases, and `vectors/power_delivery_hours.csv` has the hours in every month, quarter, season and year from 2026 to 2031.
+- `tools/check_delivery.py` compares them with Germany's day-ahead auction and with the blocks in which NESO buys frequency response. `CHECKS.md` says how they compare.
+
+It covers no prices, trading holidays or expiry dates. It is not certified or endorsed by EEX, ICE or NESO. Nothing has changed in existing functions.
+
 ## 0.5.0, 14 December 2026
 
 New: `commodities.power.gb.imbalance`, from Section T, paragraph 4.4 and Annex T-1.
