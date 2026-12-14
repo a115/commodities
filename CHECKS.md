@@ -88,7 +88,7 @@ The second and third rows were new to the code when we first ran them. We change
 - In 11, three or four instructions come to exactly 0.1 MWh. We keep them, and Elexon's figures leave them out. One price differs because of it, by 17p.
 - In 14, two or three come to less than 0.1 MWh by under 0.00000000000000001, as Elexon prints them. We leave them out, and Elexon's figures keep them. No price differs.
 
-We know that the figures differ, not why. Elexon may work from more digits than it prints, or add them up in another way.
+We know that the figures differ, not why. Elexon may work from more digits than it prints, or add them up in another way. The same volumes always come out the same way: 0.0333 three times is left out on all four occasions, and 0.0167, 0.0333 and 0.05 are kept on all 43.
 
 **How we read Elexon's volumes.** The library compares the digits it is given with the limit, exactly. Elexon prints a thirtieth of a MWh as 0.033333333333333333, and three of those are less than 0.1. So the comparison script undoes the rounding where it can tell what the number was. Instructions are in whole MW and whole minutes, so against a level plan a volume is a whole number of 120ths of a MWh. A printed volume within 0.000000000001 MWh of one is taken to be that number. About 80% of them are. The others are used as printed, and they are behind the 14 above. With no such step, 3,836 of the 4,080 half hours in the first three rows match at every step, and 4,070 prices do.
 
