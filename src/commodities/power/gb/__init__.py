@@ -32,7 +32,10 @@ def _midnight(day: dt.date) -> dt.datetime:
 
 
 def period_count(settlement_date: dt.date) -> int:
-    """How many settlement periods the day has: 46, 48 or 50."""
+    """How many settlement periods the day has: 46, 48 or 50.
+
+    Raises TypeError for a datetime, because a settlement day is a date.
+    """
     require_date(settlement_date, "settlement_date")
     length = _midnight(settlement_date + dt.timedelta(days=1)) - _midnight(settlement_date)
     return length // PERIOD_LENGTH
@@ -45,7 +48,8 @@ class SettlementPeriod:
     >>> SettlementPeriod(dt.date(2026, 10, 25), 5).start.isoformat()
     '2026-10-25T01:00:00+00:00'
 
-    A number the day does not have is refused, so period 47 is an error on the day the clocks go forward.
+    Raises ValueError for a number the day does not have, so period 47 is an error on the day the clocks go forward.
+    Raises TypeError for a number that is not an int, or a date that is not a date.
     """
 
     settlement_date: dt.date
@@ -60,7 +64,11 @@ class SettlementPeriod:
 
     @classmethod
     def containing(cls, instant: dt.datetime) -> SettlementPeriod:
-        """The period an instant falls in. The instant a period ends belongs to the next one."""
+        """The period an instant falls in. The instant a period ends belongs to the next one.
+
+        Raises ValueError for a time with no timezone, or a local time the clocks skipped. Raises TypeError for anything
+        that is not a datetime.
+        """
         utc = require_aware(instant, "instant")
         day = utc.astimezone(TIMEZONE).date()
         return cls(day, (utc - _midnight(day)) // PERIOD_LENGTH + 1)
@@ -86,7 +94,10 @@ class SettlementPeriod:
 
 
 def settlement_periods(settlement_date: dt.date) -> tuple[SettlementPeriod, ...]:
-    """Every settlement period of the day, in order."""
+    """Every settlement period of the day, in order.
+
+    Raises TypeError for a datetime, because a settlement day is a date.
+    """
     return tuple(SettlementPeriod(settlement_date, n) for n in range(1, period_count(settlement_date) + 1))
 
 
@@ -98,6 +109,9 @@ def mw_to_mwh(mw: float | Decimal, periods: int = 1) -> float | Decimal:
     """The energy a constant rate delivers over a number of GB settlement periods, each half an hour.
 
     Only for GB: a market with quarter-hour periods needs its own.
+
+    Raises ValueError if `mw` is NaN or infinite, or if `periods` is not a whole number, zero or more. Raises TypeError
+    if `mw` is not a number.
 
     >>> mw_to_mwh(Decimal(2), period_count(dt.date(2026, 3, 29)))
     Decimal('46')

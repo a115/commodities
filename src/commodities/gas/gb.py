@@ -49,6 +49,8 @@ def _five_oclock(day: dt.date) -> dt.datetime:
 class GasDay:
     """One gas day, named after the date it starts.
 
+    Raises ValueError before 1 October 2015, when gas days started at 06:00. Raises TypeError for a datetime.
+
     >>> GasDay(dt.date(2026, 3, 28)).hours
     23
     """
@@ -62,7 +64,11 @@ class GasDay:
 
     @classmethod
     def containing(cls, instant: dt.datetime) -> GasDay:
-        """The gas day an instant falls in. The instant a gas day ends belongs to the next one."""
+        """The gas day an instant falls in. The instant a gas day ends belongs to the next one.
+
+        Raises ValueError for a time with no timezone, a local time the clocks skipped, or a gas day before
+        1 October 2015. Raises TypeError for anything that is not a datetime.
+        """
         local = require_aware(instant, "instant").astimezone(TIMEZONE)
         return cls(local.date() if local.hour >= STARTS_AT.hour else local.date() - dt.timedelta(days=1))
 
@@ -91,7 +97,10 @@ def therms_to_mwh(therms: float) -> float: ...
 @overload
 def therms_to_mwh(therms: Decimal) -> Decimal: ...
 def therms_to_mwh(therms: float | Decimal) -> float | Decimal:
-    """An amount of gas in therms, as MWh."""
+    """An amount of gas in therms, as MWh.
+
+    Raises ValueError for NaN or infinity, and TypeError for anything that is not a number.
+    """
     require_number(therms, "therms")
     return therms * MWH_PER_THERM if isinstance(therms, Decimal) else therms * float(MWH_PER_THERM)
 
@@ -101,7 +110,10 @@ def mwh_to_therms(mwh: float) -> float: ...
 @overload
 def mwh_to_therms(mwh: Decimal) -> Decimal: ...
 def mwh_to_therms(mwh: float | Decimal) -> float | Decimal:
-    """An amount of gas in MWh, as therms."""
+    """An amount of gas in MWh, as therms.
+
+    Raises ValueError for NaN or infinity, and TypeError for anything that is not a number.
+    """
     require_number(mwh, "mwh")
     return mwh / MWH_PER_THERM if isinstance(mwh, Decimal) else mwh / float(MWH_PER_THERM)
 
@@ -112,6 +124,8 @@ def pence_per_therm_to_gbp_per_mwh(price: float) -> float: ...
 def pence_per_therm_to_gbp_per_mwh(price: Decimal) -> Decimal: ...
 def pence_per_therm_to_gbp_per_mwh(price: float | Decimal) -> float | Decimal:
     """A gas price in pence per therm, as pounds per MWh.
+
+    Raises ValueError for NaN or infinity, and TypeError for anything that is not a number.
 
     >>> round(pence_per_therm_to_gbp_per_mwh(Decimal(70)), 2)
     Decimal('23.88')
@@ -125,6 +139,9 @@ def gbp_per_mwh_to_pence_per_therm(price: float) -> float: ...
 @overload
 def gbp_per_mwh_to_pence_per_therm(price: Decimal) -> Decimal: ...
 def gbp_per_mwh_to_pence_per_therm(price: float | Decimal) -> float | Decimal:
-    """A gas price in pounds per MWh, as pence per therm."""
+    """A gas price in pounds per MWh, as pence per therm.
+
+    Raises ValueError for NaN or infinity, and TypeError for anything that is not a number.
+    """
     require_number(price, "price")
     return price * 100 * MWH_PER_THERM if isinstance(price, Decimal) else price * 100 * float(MWH_PER_THERM)

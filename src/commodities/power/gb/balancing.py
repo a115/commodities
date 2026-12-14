@@ -56,7 +56,12 @@ def _require_int(value: int, name: str) -> None:
 
 @dataclass(frozen=True, slots=True)
 class Ramp:
-    """A straight line from one level to another: one row of Elexon's physical notifications or acceptances."""
+    """A straight line from one level to another: one row of Elexon's physical notifications or acceptances.
+
+    Raises ValueError if it does not end after it starts, if either time has no timezone or was skipped by the clocks,
+    or if a level is NaN or infinite. Raises TypeError for a time that is not a datetime or a level that is not a
+    Decimal.
+    """
 
     start: dt.datetime
     end: dt.datetime
@@ -79,6 +84,9 @@ class BidOffer:
 
     Pairs 1, 2, 3 and up stack above the plan, so their MW is zero or more. Pairs -1, -2, -3 and down stack below it, so
     theirs is zero or less. Elexon's files use the same signs. The offer price can't be below the bid price.
+
+    Raises ValueError if any of that is broken, or if an amount is NaN or infinite. Raises TypeError for a number that
+    is not an int or an amount that is not a Decimal.
     """
 
     number: int
@@ -102,7 +110,11 @@ class BidOffer:
 
 @dataclass(frozen=True, slots=True)
 class Acceptance:
-    """One instruction to the unit: its number, and the levels the unit must follow."""
+    """One instruction to the unit: its number, and the levels the unit must follow.
+
+    Raises ValueError if it has no ramps, or if they leave a gap or overlap. Raises TypeError for a number that is not
+    an int.
+    """
 
     number: int
     ramps: tuple[Ramp, ...]
@@ -128,6 +140,9 @@ class AcceptedPair:
 
     An offer raises output or cuts demand, so its volume is zero or more. A bid does the opposite, so its volume is
     zero or less. Elexon's files use the same signs.
+
+    Raises ValueError for a volume with the wrong sign, or an amount that is NaN or infinite. Raises TypeError for a
+    number that is not an int or an amount that is not a Decimal.
     """
 
     number: int
@@ -309,6 +324,9 @@ def accepted_volumes(
     The Code fills in a plan with missing values, with zero if it has to (3.2). This refuses one, because a final plan
     covers the whole period, so a missing value means a missing row.
 
+    Raises ValueError if the plan has a gap or an overlap, or does not cover the period; if a pair or an instruction
+    appears twice; or if a pair is missing, such as the second when there is a third.
+
     >>> from datetime import date
     >>> period = SettlementPeriod(date(2026, 12, 1), 20)
     >>> half_hour = lambda mw: (Ramp(period.start, period.end, Decimal(mw), Decimal(mw)),)
@@ -367,6 +385,9 @@ def cashflow(pairs: Iterable[AcceptedPair], *, loss_multiplier: Decimal) -> Deci
 
     Negative means the unit pays. That is usual for a bid: 10 MWh not generated, at £30.
 
+    Raises ValueError if a pair appears twice, or the loss multiplier is not a finite number above zero. Raises
+    TypeError if the loss multiplier is not a Decimal.
+
     >>> cashflow([AcceptedPair(-1, bid_price=Decimal(30), bid_volume=Decimal(-10))], loss_multiplier=Decimal(1))
     Decimal('-300')
     """
@@ -400,9 +421,18 @@ def non_delivery(
     The Code does not say how to rank two offers, or two bids, at the same price. The charge is the same either way. The
     lines follow the order you gave the pairs in.
 
+    Raises ValueError if a pair appears twice, the loss multiplier is not above zero, or an amount is NaN or infinite.
+    Raises TypeError for an amount that is not a Decimal.
+
     >>> pairs = [AcceptedPair(1, offer_price=Decimal(90), offer_volume=Decimal(10))]
-    >>> non_delivery(pairs, expected_volume=Decimal(10), metered_volume=Decimal(7), system_buy_price=Decimal(50),
-    ...     system_sell_price=Decimal(50), loss_multiplier=Decimal(1)).charge
+    >>> non_delivery(
+    ...     pairs,
+    ...     expected_volume=Decimal(10),
+    ...     metered_volume=Decimal(7),
+    ...     system_buy_price=Decimal(50),
+    ...     system_sell_price=Decimal(50),
+    ...     loss_multiplier=Decimal(1),
+    ... ).charge
     Decimal('120')
     """
     pairs = _checked(pairs, loss_multiplier)

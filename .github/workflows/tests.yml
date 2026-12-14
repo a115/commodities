@@ -28,7 +28,7 @@ jobs:
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked mypy
-      - run: uv run --locked pytest --doctest-modules --cov src tests
+      - run: uv run --locked pytest src tests --doctest-modules --cov
       - name: The vectors match the code
         if: runner.os == 'Linux'
         run: uv run --locked python tools/make_vectors.py && git diff --exit-code vectors

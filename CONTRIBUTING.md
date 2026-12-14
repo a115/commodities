@@ -8,14 +8,14 @@ Nothing reaches `main` or PyPI until every check passes on Linux and Windows, on
 
 ```
 uv run ruff check . && uv run ruff format --check . && uv run mypy
-uv run pytest --doctest-modules --cov src tests
+uv run pytest src tests --doctest-modules --cov
 ```
 
 They check that:
 
 - every ruff rule passes, apart from a short list in `pyproject.toml` that gives its reasons, and every type is stated;
 - the tests run every line and every branch, and treat a warning as an error;
-- the README's examples give the answers written beside them;
+- the examples in the README and in the code's documentation give the answers written beside them;
 - the tests also pass on the built package, installed as a user would.
 
 ## What a new rule needs
