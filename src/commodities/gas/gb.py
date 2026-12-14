@@ -67,7 +67,7 @@ class GasDay:
         """The gas day an instant falls in. The instant a gas day ends belongs to the next one.
 
         Raises ValueError for a time with no timezone, a local time the clocks skipped, or a gas day before
-        1 October 2015.
+        1 October 2015. Raises TypeError for anything that is not a datetime.
         """
         local = require_aware(instant, "instant").astimezone(TIMEZONE)
         return cls(local.date() if local.hour >= STARTS_AT.hour else local.date() - dt.timedelta(days=1))

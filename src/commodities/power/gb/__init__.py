@@ -66,7 +66,8 @@ class SettlementPeriod:
     def containing(cls, instant: dt.datetime) -> SettlementPeriod:
         """The period an instant falls in. The instant a period ends belongs to the next one.
 
-        Raises ValueError for a time with no timezone, or a local time the clocks skipped.
+        Raises ValueError for a time with no timezone, or a local time the clocks skipped. Raises TypeError for anything
+        that is not a datetime.
         """
         utc = require_aware(instant, "instant")
         day = utc.astimezone(TIMEZONE).date()
