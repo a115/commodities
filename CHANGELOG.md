@@ -6,13 +6,13 @@ New: `commodities.power.gb.imbalance`, from Section T, paragraph 4.4 and Annex T
 
 - `system_price`: the price of being out of balance in one half hour, worked out from the grid operator's actions. It also says what happened to each action: how much was too small to count, arbitrage, netted off, beyond the last MWh or used, and at what price.
 - `imbalance_cashflow`: what a company is paid, or pays, for its imbalance (paragraph 4.7.1).
-- 45 hand-worked system prices and 7 that must be refused in `cases/gb.json`, and planted mistakes that the cases must catch.
+- 52 hand-worked system prices and 7 that must be refused in `cases/gb.json`, and planted mistakes that the cases must catch.
 - `observations/gb_system_price.json`: what Elexon published for ten real half hours, at every step. It is in the zip of test files.
-- `tools/check_system_price.py` compares every step with Elexon's, for any day from 2024 on. `CHECKS.md` says how they compare.
+- `tools/check_system_price.py` compares every step with Elexon's. `CHECKS.md` says how they compare, and `checks/gb_system_price.json` lists every day we compared.
 
-It covers days from 1 November 2018, when the price began to come from the last 1 MWh. You supply the actions with their flags, as Elexon publishes them. It does not work out which instructions were too short to count as ordinary ones, or the reserve scarcity price. If an action is missing, it can't tell. It is not certified or endorsed by Elexon.
+It covers days from 1 November 2018, when the price began to come from the last 1 MWh. Days from November 2024 are checked action by action, and older ones only by price and net volume. You supply the actions with their flags, as Elexon publishes them. It does not work out which instructions were too short to count as ordinary ones, or the reserve scarcity price. If an action is missing, it can't tell. It is not certified or endorsed by Elexon.
 
-Existing functions have not changed. Since 0.4.0, the documentation of every function also says which errors it raises.
+`cashflow` and `non_delivery` no longer depend on the precision your program has set for `Decimal`: they always use 28 digits, which is Python's usual setting. Nothing else has changed in existing functions, apart from the wording of the error for a pair or an instruction given twice. The documentation of every function now says which errors it raises.
 
 ## 0.4.0, 13 December 2026
 

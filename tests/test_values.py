@@ -18,9 +18,11 @@ from commodities.power.gb.balancing import (
     NonDeliveryLine,
     Ramp,
 )
+from commodities.power.gb.imbalance import Action, PricedAction, SystemPrice
 
 DAY, ZERO = dt.date(2026, 12, 1), Decimal(0)
 PERIOD = SettlementPeriod(DAY, 20)
+ACTION = Action("A", ZERO, ZERO)
 RAMP = Ramp(PERIOD.start, PERIOD.end, ZERO, ZERO)
 VALUES = [
     PERIOD,
@@ -33,6 +35,9 @@ VALUES = [
     AcceptedVolumes((), ()),
     NonDeliveryLine(1, "offer", ZERO, ZERO),
     NonDelivery(ZERO, ZERO, ()),
+    ACTION,
+    PricedAction(ACTION, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, repriced=False),
+    SystemPrice(ZERO, ZERO, None, from_market_price=True, actions=()),
 ]
 
 

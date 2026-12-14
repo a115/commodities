@@ -422,7 +422,7 @@
     ]}
  ],
  "known_differences": [
-   {"settlement_date": "2026-06-03", "settlement_period": 29, "why": "three instructions that add up to exactly 0.1 MWh. The Code drops only less than that, and Elexon dropped these",
+   {"settlement_date": "2026-06-03", "settlement_period": 29, "why": "three instructions that come to exactly 0.1 MWh, the size limit. We keep them, and Elexon's figures leave them out",
     "system_price": {"systemSellPrice": 28.73999999999999, "systemBuyPrice": 28.73999999999999, "netImbalanceVolume": 48.702391091269838341, "buyPriceAdjustment": 0, "sellPriceAdjustment": 0, "priceDerivationCode": "P", "createdDateTime": "2026-06-04T13:44:46Z"},
     "market_index": [{"dataProvider": "APXMIDP", "price": 28.74, "volume": 5543.100}, {"dataProvider": "N2EXMIDP", "price": 0, "volume": 0}],
     "stack": [

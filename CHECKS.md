@@ -59,36 +59,67 @@ Elexon publishes every action the grid operator took, what was left of each one 
 
 **What we compared with.** The prices on Elexon's Insights service, which it works out again the day after. They are not a settlement run, and a run can give a different price later.
 
-**The result.** We compared 85 days from November 2024 to December 2026: 4,080 half hours and 1,036,612 actions. In 4,070 half hours everything matches, to within 0.00001 MWh and 0.00001 pounds per MWh: the price, the net volume, what was left of every action after each step, and the price it counted at.
+### Days from November 2024, every action at every step
 
-We wrote the code against 19 of those days. The other 66 were new to it, and it did not change after them: 60 drawn at random, and every other day in that time with a price above £500 or a price adjuster. In those, 3,159 of 3,168 half hours match. Among the 85 days are:
+We compared 105 days up to December 2026: 5,040 half hours and 1,285,382 actions. A half hour matches only if the price, the net volume, what was left of every action after each step and the price it counted at all do, to within 0.00001 pounds and 0.00001 MWh.
+
+| Days | Half hours | Match at every step | Price matches |
+|---|---|---|---|
+| 19 that we wrote the code against | 912 | 909 | 912 |
+| 60 drawn at random | 2,880 | 2,864 | 2,879 |
+| 6 more: every other day with a price above £500 or a price adjuster | 288 | 284 | 288 |
+| 20 drawn at random after the last change to the code | 960 | 958 | 960 |
+| **All** | **5,040** | **5,015** | **5,039** |
+
+The second and third rows were new to the code when we first ran them. We changed it afterwards, to make it exact, so only the last row is a test on days it had never seen.
 
 | Half hours with | Number |
 |---|---|
-| a short system, a long one | 1,878 and 2,201 |
-| a replacement price in the last MWh | 1,081 |
-| only the market price left to set the price | 519 |
-| a price below zero | 180 |
+| a short system, a long one | 2,290 and 2,749 |
+| a replacement price in the last MWh | 1,344 |
+| only the market price left to set the price | 640 |
+| a price below zero | 236 |
 | a price above £500 | 30 |
 | a price adjuster | 27 |
 | reserve (STOR) priced at the scarcity price | 4 |
 
-**The ten that differ.** In each one, three or four instructions on one offer or bid add up to exactly 0.1 MWh. The Code drops an action if it is smaller than that, so we keep these. Elexon dropped them. On the same days it kept 76 other groups of three or more that add up to 0.1 MWh, and every group of one or two. We don't know why it treated these ten differently. One price changes, by 17p. The other nine don't.
+**The 25 that differ** all turn on the size limit. Instructions on one offer or bid are added up, and dropped if they come to less than 0.1 MWh. In each of these half hours, a few of them come to 0.1 MWh or a hair less.
 
-**Before November 2024.** We compared price and net volume only, on 30 days back to November 2018: 20 drawn at random, four around the change of size limit in 2019, and six with some of the highest and lowest prices. Of 1,438 half hours, 1,425 match to within 1p. The other 13:
+- In 11, three or four instructions come to exactly 0.1 MWh. We keep them, and Elexon's figures leave them out. One price differs because of it, by 17p.
+- In 14, two or three come to less than 0.1 MWh by under 0.00000000000000001, as Elexon prints them. We leave them out, and Elexon's figures keep them. No price differs.
+
+We know that the figures differ, not why. Elexon may work from more digits than it prints, or add them up in another way.
+
+**How we read Elexon's volumes.** The library compares the digits it is given with the limit, exactly. Elexon prints a thirtieth of a MWh as 0.033333333333333333, and three of those are less than 0.1. So the comparison script undoes the rounding where it can tell what the number was. Instructions are in whole MW and whole minutes, so against a level plan a volume is a whole number of 120ths of a MWh. A printed volume within 0.000000000001 MWh of one is taken to be that number. About 80% of them are. The others are used as printed, and they are behind the 14 above. With no such step, 3,836 of the 4,080 half hours in the first three rows match at every step, and 4,070 prices do.
+
+### Days before November 2024, totals only
+
+This is weaker evidence. We compared the price and the net volume, not each action, on 30 days back to November 2018: 20 drawn at random, four around the change of size limit in 2019, and six with some of the highest and lowest prices. Of 1,438 half hours, 1,425 prices match to within a penny. The other 13:
 
 - On 1 April 2019 the size limit fell from 1 MWh to 0.1 MWh. In the first half of that day, Elexon's figures still use the old one. That changes one price, and the net volume in eleven half hours.
-- Elexon's service has no market index price for 21 November 2020. Eleven half hours needed one.
+- Elexon's service has no market index price for 21 November 2020. Eleven half hours needed one. We count those as not matching, because no price is not a price of zero.
 - For the last half hour of that day it lists the actions twice, so the library refuses them.
 
 Every other net volume matches to within 0.01 MWh, except in one half hour of 1 December 2018. A unit there has no name in Elexon's data, so we can't tell which instructions to add together.
 
 Until about the end of 2023, Elexon's figures also shared the netting equally between all the actions that had lost their price. Since then they go by price, as the Code says. It can't change the system price, because those actions all get the same replacement price.
 
-**What never came up.** An action with no price. Only the hand-worked cases cover it.
+### What never came up
 
-To repeat any day from 2024 on, with no account: `uv run python tools/check_system_price.py 2026-12-07`. Nine of the half hours above are in `observations/`, and the tests check them at every step. So is one of the ten that differ.
+An action with no price. Only the hand-worked cases cover it.
+
+### To repeat it
+
+No account is needed, and [`checks/gb_system_price.json`](checks/gb_system_price.json) lists every day with its result.
+
+```
+uv run python tools/check_system_price.py 2026-12-07            # one day, every step
+uv run python tools/check_system_price.py --totals 2021-01-08   # an older day
+uv run python tools/check_system_price.py --sample recent       # all 105 days, over 10,000 requests
+```
+
+Nine of the half hours are in `observations/`, and the tests check them at every step. So is one of those that differ.
 
 ## Precision
 
-Money and volumes are `Decimal`. Accepted volumes and system prices are worked out in exact fractions, and an answer that never ends, such as a third, comes back to 28 digits. A conversion gives you a `Decimal` if you give it one, and a `float` if you give it an `int` or a `float`.
+Money and volumes are `Decimal`. Accepted volumes and system prices are worked out in exact fractions, with no tolerance anywhere, and an answer that never ends, such as a third, comes back to 28 digits. Payments and charges are worked out to 28 digits. None of these depend on the precision your program has set for `Decimal`. The conversions do, like any other sum. A conversion gives you a `Decimal` if you give it one, and a `float` if you give it an `int` or a `float`.

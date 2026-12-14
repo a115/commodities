@@ -22,9 +22,11 @@ They check that:
 
 1. **A source.** Link to the paragraph where the rule is written, and say which version you read.
 2. **Cases worked out by hand** in `cases/`, each with its reason. Never copy an answer from the library. Include values that must be refused.
-3. **Planted mistakes**, as in `tests/test_mistakes.py`. Put in each mistake that someone could easily make, and the cases must catch it.
-4. **A comparison with official figures**, where any are published, as a script in `tools/` that anyone can run. A few of those figures can go in `observations/`, as published, so that a test can use them without a network.
+3. **Planted mistakes**, as in `tests/test_mistakes.py`. The `planted` fixture does the work. Put in each mistake that someone could easily make, and the cases must catch it.
+4. **A comparison with official figures**, where any are published, as a script in `tools/` that anyone can run. A few of those figures can go in `observations/`, as published, so that a test can use them without a network. Record in `checks/` which days you compared and how each came out, and say how you chose them.
 
 Money is always `Decimal`, and a time always has a timezone. If a value could mean two things, refuse it.
+
+Work settlement out exactly, with no tolerance. If published data has been rounded, deal with that where the script reads it, and say how in `CHECKS.md`.
 
 A test needs no network. The library itself depends on nothing but Python, plus timezone data on Windows.

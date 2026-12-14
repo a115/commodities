@@ -19,7 +19,7 @@ from decimal import Decimal
 from typing import overload
 from zoneinfo import ZoneInfo
 
-from commodities._checks import require_aware, require_date, require_number
+from commodities._checks import require_aware, require_date, require_int, require_number
 
 __all__ = ["PERIOD_LENGTH", "TIMEZONE", "SettlementPeriod", "mw_to_mwh", "period_count", "settlement_periods"]
 
@@ -56,8 +56,7 @@ class SettlementPeriod:
     number: int
 
     def __post_init__(self) -> None:
-        if isinstance(self.number, bool) or not isinstance(self.number, int):
-            raise TypeError(f"number must be an int, not {type(self.number).__name__}")
+        require_int(self.number, "number")
         last = period_count(self.settlement_date)
         if not 1 <= self.number <= last:
             raise ValueError(f"{self.settlement_date} has settlement periods 1 to {last}, not {self.number}")

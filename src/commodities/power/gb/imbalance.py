@@ -16,7 +16,8 @@ You supply the actions with their flags, as Elexon publishes them. This does not
 short to count as ordinary ones (the CADL flag, paragraph 12) or the reserve scarcity price (3.13).
 
 The text was read in version 47.0, in force from 29 October 2026, with the limits of every version since 1 November
-2018. Earlier days averaged 50 MWh or more and are refused. Amounts are Decimal, in pounds per MWh, and not rounded.
+2018. Earlier days averaged 50 MWh or more and are refused. Amounts are Decimal, in pounds per MWh.
+Everything is worked out exactly, with no tolerance, and only the answers are cut to 28 digits.
 
 Sources: https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges
 and, for the size limit that the Code lets its Panel change,
@@ -26,15 +27,15 @@ https://bscdocs.elexon.co.uk/guidance-notes/imbalance-pricing-guidance
 from __future__ import annotations
 
 import datetime as dt
-from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 from itertools import groupby
 
-from commodities._checks import require_date, require_decimal
-from commodities.power.gb.balancing import ZERO, _decimal, _require_int
+from commodities._checks import require_above_zero, require_date, require_decimal, require_int, require_once
+from commodities._numbers import ZERO, to_decimal
 
 __all__ = ["FIRST_DAY", "Action", "PricedAction", "SystemPrice", "imbalance_cashflow", "system_price"]
 
@@ -43,9 +44,6 @@ FIRST_DAY = dt.date(2018, 11, 1)
 
 _SMALL_FROM = ((dt.date(2019, 4, 1), Fraction(1, 10)), (FIRST_DAY, Fraction(1)))  # the size limit, newest first (1.8)
 _LAST = Fraction(1)  # MWh that set the price (1.10.2), and that set the replacement price (1.11.1)
-# Elexon publishes volumes as rounded binary fractions, so 0.1 MWh can arrive as 0.09999999999999999. Anything closer
-# than this, in MWh, is the same volume.
-_SAME = Fraction(1, 10**9)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,14 +77,12 @@ class Action:
         if not isinstance(self.flagged, bool):
             raise TypeError(f"flagged must be a bool, not {type(self.flagged).__name__}")
         require_decimal(self.volume, "volume")
-        require_decimal(self.loss_multiplier, "loss_multiplier")
-        if self.loss_multiplier <= 0:
-            raise ValueError(f"loss_multiplier must be above zero, not {self.loss_multiplier}")
+        require_above_zero(self.loss_multiplier, "loss_multiplier")
         if (self.pair is None) != (self.acceptance is None):
             raise ValueError(f"{self.unit}: give both the pair and the acceptance, or neither")
         if self.pair is not None and self.acceptance is not None:
-            _require_int(self.pair, "pair")
-            _require_int(self.acceptance, "acceptance")
+            require_int(self.pair, "pair")
+            require_int(self.acceptance, "acceptance")
         if self.price is not None:
             require_decimal(self.price, "price")
         elif not self.flagged:
@@ -133,16 +129,15 @@ class SystemPrice:
 
 @dataclass(slots=True)
 class _Row:
-    """One action on its way through the steps: what is left of it, and where the rest went."""
+    """One action on its way through the steps: how much is left of it, and how much went at each step."""
 
     action: Action
     side: int  # 1 if bought, -1 if sold
     left: Fraction
     price: Fraction | None
-    flagged: bool
     lost: bool = False  # its price no longer counts, but still says where it ranks until it gets another
     repriced: bool = False
-    gone: dict[str, Fraction] = field(default_factory=dict)
+    gone: defaultdict[str, Fraction] = field(default_factory=lambda: defaultdict(Fraction))
 
     @property
     def rank(self) -> tuple[bool, Fraction]:
@@ -150,31 +145,34 @@ class _Row:
         return (True, Fraction(0)) if self.price is None else (False, self.price * self.side)
 
     def lose(self, volume: Fraction, step: str) -> None:
-        self.gone[step] = self.gone.get(step, Fraction(0)) + volume
+        self.gone[step] += volume
         self.left -= volume
+
+    def outcome(self) -> PricedAction:
+        small, arbitrage, netted, used, beyond_last_mwh = (
+            to_decimal(volume * self.side)
+            for volume in (*(self.gone[step] for step in ("small", "arbitrage", "netted", "used")), self.left)
+        )
+        counted = self.price is not None and (self.repriced or not self.lost)
+        price = to_decimal(self.price) if self.price is not None and counted else None
+        return PricedAction(self.action, small, arbitrage, netted, beyond_last_mwh, used, price, self.repriced)
 
 
 def _total(rows: Iterable[_Row]) -> Fraction:
     return sum((row.left for row in rows), Fraction(0))
 
 
-def _present(rows: Iterable[_Row]) -> list[_Row]:
-    return [row for row in rows if row.left]
-
-
 def _by_price(rows: Iterable[_Row], *, dearest_first: bool) -> list[list[_Row]]:
-    """The rows in groups of one price. A step that stops part way through a group takes the same share of each row."""
-    ordered = sorted(_present(rows), key=lambda row: row.rank, reverse=dearest_first)
+    """What is left, in groups of one price. A step that stops part way through a group takes the same share of each."""
+    ordered = sorted((row for row in rows if row.left), key=lambda row: row.rank, reverse=dearest_first)
     return [list(group) for _, group in groupby(ordered, key=lambda row: row.rank)]
 
 
-def _take(group: Sequence[_Row], volume: Fraction, step: str) -> Fraction:
-    """Remove up to a volume from rows of one price, in proportion to their size, and say how much went."""
-    total = _total(group)
-    taken = total if total - volume <= _SAME else volume
+def _take(group: Sequence[_Row], volume: Fraction, step: str) -> None:
+    """Remove a volume from rows of one price, in proportion to their size."""
+    share = volume / _total(group)
     for row in group:
-        row.lose(row.left * taken / total, step)
-    return taken
+        row.lose(row.left * share, step)
 
 
 def _drop_small(rows: Iterable[_Row], limit: Fraction) -> None:
@@ -185,12 +183,12 @@ def _drop_small(rows: Iterable[_Row], limit: Fraction) -> None:
         alone = (place,) if action.pair is None else (action.unit, action.pair, row.side)
         together[alone].append(row)
     for group in together.values():
-        if _total(group) <= limit - _SAME:
+        if _total(group) < limit:
             for row in group:
                 row.lose(row.left, "small")
 
 
-def _drop_arbitrage(bought: Sequence[_Row], sold: Sequence[_Row]) -> None:
+def _drop_arbitrage(bought: Iterable[_Row], sold: Iterable[_Row]) -> None:
     """Annex T-1, 13: the dearest sales against the cheapest purchases, for as long as the sale was no cheaper."""
     purchases = _by_price((row for row in bought if row.price is not None), dearest_first=False)
     sales = _by_price((row for row in sold if row.price is not None), dearest_first=False)
@@ -203,61 +201,48 @@ def _drop_arbitrage(bought: Sequence[_Row], sold: Sequence[_Row]) -> None:
 
 def _drop_prices(rows: Iterable[_Row]) -> None:
     """Annex T-1, 8: a flagged action keeps its price only if an unflagged one on its side was at least as dear."""
-    rows = _present(rows)
-    dearest = max((row.rank for row in rows if not row.flagged), default=None)
+    rows = [row for row in rows if row.left]
+    dearest = max((row.rank for row in rows if not row.action.flagged), default=None)
     for row in rows:
-        row.lost = row.flagged and (dearest is None or row.rank > dearest)
+        row.lost = row.action.flagged and (dearest is None or row.rank > dearest)
 
 
 def _drop_dearest(rows: Iterable[_Row], volume: Fraction) -> None:
     """Annex T-1, 14: net off a volume, dearest first."""
     for group in _by_price(rows, dearest_first=True):
-        if volume <= 0:
-            return
-        volume -= _take(group, volume, "netted")
+        taken = min(_total(group), volume)
+        _take(group, taken, "netted")
+        volume -= taken
 
 
-def _last_mwh(rows: Iterable[_Row]) -> Iterator[tuple[_Row, Fraction]]:
+def _last_mwh(rows: Iterable[_Row]) -> list[tuple[_Row, Fraction]]:
     """The dearest 1 MWh, or all there is if that is less: each row in it, with its volume."""
-    wanted = _LAST
+    wanted, last = _LAST, []
     for group in _by_price(rows, dearest_first=True):
         total = _total(group)
-        share = min(Fraction(1), wanted / total)
-        yield from ((row, row.left * share) for row in group)
-        wanted -= total * share
-        if wanted <= _SAME:
-            return
+        taken = min(total, wanted)
+        last += [(row, row.left * taken / total) for row in group if taken]
+        wanted -= taken
+    return last
 
 
-def _average(weighed: Iterable[tuple[Fraction, Fraction]]) -> Fraction:
-    pairs = list(weighed)
-    return sum((price * weight for price, weight in pairs), Fraction(0)) / sum(weight for _, weight in pairs)
+def _average(priced: Iterable[tuple[Fraction | None, Fraction]]) -> Fraction:
+    """The average price, weighted by volume."""
+    pairs = [(price, volume) for price, volume in priced if price is not None]
+    return sum((price * volume for price, volume in pairs), Fraction(0)) / sum(volume for _, volume in pairs)
 
 
 def _fill_prices(rows: Iterable[_Row], market_price: Fraction) -> tuple[Fraction | None, bool]:
     """Annex T-1, 10 and 15: the replacement price, if one was needed, and whether it was the market price."""
-    rows = _present(rows)
+    rows = [row for row in rows if row.left]
     lost = [row for row in rows if row.lost]
     if not lost:
         return None, False
-    last = [(row.price, volume) for row, volume in _last_mwh(row for row in rows if not row.lost)]
-    replacement = _average((price, volume) for price, volume in last if price is not None) if last else market_price
+    last = _last_mwh(row for row in rows if not row.lost)
+    replacement = _average((row.price, volume) for row, volume in last) if last else market_price
     for row in lost:
         row.price, row.repriced = replacement, True
     return replacement, not last
-
-
-def _outcome(row: _Row, used: Fraction) -> PricedAction:
-    small, arbitrage, netted, beyond, last = (
-        _decimal(volume * row.side)
-        for volume in (
-            *(row.gone.get(step, Fraction(0)) for step in ("small", "arbitrage", "netted")),
-            row.left - used,
-            used,
-        )
-    )
-    price = None if row.price is None or (row.lost and not row.repriced) else _decimal(row.price)
-    return PricedAction(row.action, small, arbitrage, netted, beyond, last, price, row.repriced)
 
 
 def system_price(
@@ -272,9 +257,11 @@ def system_price(
 
     - `settlement_date`: the rules differ by day. Until 31 March 2019 an action under 1 MWh was too small to count, and
       since then one under 0.1 MWh.
-    - `actions`: every action in the period. If one is missing, this can't tell.
-    - `market_price`: the average of Elexon's market index prices, weighted by volume. Give zero if there was no volume,
-      as the Code does. It is needed only if no priced action is left.
+    - `actions`: every action in the period. If one is missing, this can't tell. Volumes are compared with the size
+      limit exactly as given. So three instructions of 0.0333 MWh are too small, and three of 0.0334 are not. A volume
+      that never ends, such as a thirtieth, needs its last digit rounded up.
+    - `market_price`: the average of Elexon's market index prices, weighted by volume. Give zero if nothing was traded,
+      as the Code does. If you don't know the price, that is not zero: check `from_market_price` in the answer.
     - `buy_adjuster`, `sell_adjuster`: the amount added when the system is short, and when it is long. Elexon publishes
       both, and they are nearly always zero.
 
@@ -305,15 +292,14 @@ def system_price(
             side=1 if action.volume > 0 else -1,
             left=abs(Fraction(action.volume)),
             price=None if action.price is None else Fraction(action.price),
-            flagged=action.flagged,
         )
         for action in actions
     ]
-    seen = Counter(
-        (r.action.unit, r.action.acceptance, r.action.pair, r.side) for r in rows if r.action.pair is not None
+    instructions = (row for row in rows if row.action.pair is not None)
+    require_once(
+        ((r.action.unit, r.action.acceptance, r.action.pair, "bought" if r.side > 0 else "sold") for r in instructions),
+        "instruction",
     )
-    if twice := [key[:3] for key, count in seen.items() if count > 1]:
-        raise ValueError(f"each instruction must appear once for each pair, not {twice[0]}")
 
     bought, sold = ([row for row in rows if row.side == side] for side in (1, -1))
     _drop_small(rows, next(limit for start, limit in _SMALL_FROM if settlement_date >= start))
@@ -321,29 +307,25 @@ def system_price(
     _drop_prices(bought)
     _drop_prices(sold)
     net = _total(bought) - _total(sold)
-    if abs(net) <= _SAME:
-        net = Fraction(0)
     smaller = min(_total(bought), _total(sold))
     _drop_dearest(bought, smaller)
     _drop_dearest(sold, smaller)
 
     replacement, from_market = _fill_prices(rows, Fraction(market_price))
-    used = {id(row): volume for row, volume in _last_mwh(rows)}
-    weighed = [
-        (row.price, used[id(row)] * Fraction(row.action.loss_multiplier))
-        for row in rows
-        if id(row) in used and row.price is not None
-    ]
-    if weighed:
-        price = _average(weighed) + Fraction(buy_adjuster if net > 0 else sell_adjuster)
+    last = _last_mwh(rows)
+    for row, volume in last:
+        row.lose(volume, "used")
+    if last:
+        price = _average((row.price, volume * Fraction(row.action.loss_multiplier)) for row, volume in last)
+        price += Fraction(buy_adjuster if net > 0 else sell_adjuster)
     else:
         price, from_market = Fraction(market_price), True
     return SystemPrice(
-        price=_decimal(price),
-        net_volume=_decimal(net),
-        replacement_price=None if replacement is None else _decimal(replacement),
+        price=to_decimal(price),
+        net_volume=to_decimal(net),
+        replacement_price=None if replacement is None else to_decimal(replacement),
         from_market_price=from_market,
-        actions=tuple(_outcome(row, used.get(id(row), Fraction(0))) for row in rows),
+        actions=tuple(row.outcome() for row in rows),
     )
 
 
@@ -360,4 +342,4 @@ def imbalance_cashflow(volume: Decimal, *, price: Decimal) -> Decimal:
     """
     require_decimal(volume, "volume")
     require_decimal(price, "price")
-    return _decimal(Fraction(volume) * Fraction(price))
+    return to_decimal(Fraction(volume) * Fraction(price))

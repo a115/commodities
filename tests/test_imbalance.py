@@ -3,7 +3,7 @@
 import copy
 import datetime as dt
 import json
-import sys
+from collections.abc import Callable
 from decimal import Decimal, localcontext
 from pathlib import Path
 from types import ModuleType
@@ -134,8 +134,6 @@ def test_the_answers_ignore_the_callers_decimal_context() -> None:
 MISTAKES = {
     "the size limit of 2018 for ever": [("dt.date(2019, 4, 1), Fraction(1, 10)", "dt.date(2019, 4, 1), Fraction(1)")],
     "today's size limit in 2018": [("(FIRST_DAY, Fraction(1))", "(FIRST_DAY, Fraction(1, 10))")],
-    "the size limit itself is small": [("_total(group) <= limit - _SAME", "_total(group) <= limit")],
-    "volumes added up to the last digit": [("_total(group) <= limit - _SAME", "_total(group) < limit")],
     "each instruction judged alone": [("(place,) if action.pair is None else", "(place,) if True else")],
     "adjustments with one name added up": [("(place,) if action.pair is None else", "(place,) if False else")],
     "a unit's pairs added up": [("(action.unit, action.pair, row.side)", "(action.unit, row.side)")],
@@ -144,7 +142,6 @@ MISTAKES = {
     "no arbitrage": [("    _drop_arbitrage(bought, sold)\n", "")],
     "no arbitrage at equal prices": [("rank[1] <= -sales", "rank[1] < -sales")],
     "an action with no price in arbitrage": [("(row for row in bought if row.price is not None)", "bought")],
-    "flagged actions keep their prices": [("row.lost = row.flagged and (", "row.lost = False and (")],
     "flagged at the same price loses it": [("row.rank > dearest", "row.rank >= dearest")],
     "flagged always loses its price": [("(dearest is None or row.rank > dearest)", "True")],
     "no netting": [("    _drop_dearest(bought, smaller)\n    _drop_dearest(sold, smaller)\n", "")],
@@ -152,40 +149,51 @@ MISTAKES = {
     "a sale ranks like a purchase": [("self.price * self.side)", "self.price)")],
     "the whole net volume sets the price": [("_LAST = Fraction(1)", "_LAST = Fraction(10**9)")],
     "the market price whenever a price is lost": [("if last else market_price", "if not last else market_price")],
-    "no loss multiplier": [("used[id(row)] * Fraction(row.action.loss_multiplier)", "used[id(row)]")],
-    "no adjuster": [(" + Fraction(buy_adjuster if net > 0 else sell_adjuster)", "")],
     "the net volume before netting off arbitrage": [("_total(bought) - _total(sold)", "_total(bought)")],
+    "the size limit itself is small": [("_total(group) < limit", "_total(group) <= limit")],
+    "nearly the size limit is enough": [("_total(group) < limit", "_total(group) < limit - Fraction(1, 10**9)")],
+    "nearly all of a group is all of it": [
+        (
+            "    share = volume / _total(group)\n",
+            "    share = volume / _total(group) if _total(group) - volume > Fraction(1, 10**9) else 1\n",
+        )
+    ],
+    "nearly 1 MWh is 1 MWh": [
+        ("        wanted -= taken\n", "        wanted -= taken if wanted - taken > Fraction(1, 10**9) else wanted\n")
+    ],
+    "flagged actions keep their prices": [("row.lost = row.action.flagged and (", "row.lost = False and (")],
+    "no loss multiplier": [("volume * Fraction(row.action.loss_multiplier)", "volume")],
+    "no adjuster": [("        price += Fraction(buy_adjuster if net > 0 else sell_adjuster)\n", "")],
+    "cheapest netted first": [
+        (
+            "dearest_first=True):\n        taken = min(_total(group), volume)",
+            "dearest_first=False):\n        taken = min(_total(group), volume)",
+        )
+    ],
+    "a tie goes to whoever is first": [
+        (
+            "    share = volume / _total(group)\n    for row in group:\n        row.lose(row.left * share, step)\n",
+            """    for row in group:
+        part = min(row.left, volume)
+        row.lose(part, step)
+        volume -= part
+""",
+        )
+    ],
+    "the replacement price after losses": [
+        (
+            "_average((row.price, volume) for row",
+            "_average((row.price, volume * Fraction(row.action.loss_multiplier)) for row",
+        )
+    ],
     "prices taken away before small actions go": [
         ("    _drop_small(", "    _drop_prices(bought)\n    _drop_prices(sold)\n    _drop_small("),
         ("(bought, sold)\n    _drop_prices(bought)\n    _drop_prices(sold)\n", "(bought, sold)\n"),
-    ],
-    "cheapest netted first": [
-        ("dearest_first=True):\n        if volume", "dearest_first=False):\n        if volume"),
     ],
     "the cheapest MWh sets the price": [
         ("dearest_first=True):\n        total", "dearest_first=False):\n        total"),
     ],
     "lost prices share the netting": [("if self.price is None else", "if self.price is None or self.lost else")],
-    "a tie goes to whoever is first": [
-        (
-            "    for row in group:\n        row.lose(row.left * taken / total, step)\n",
-            "    _first(group, taken, step)\n",
-        ),
-        (
-            "def _drop_small(",
-            """def _first(group, volume, step):
-    for row in group:
-        part = min(row.left, volume)
-        row.lose(part, step)
-        volume -= part
-
-
-def _drop_small(""",
-        ),
-    ],
-    "the replacement price after losses": [
-        ("last = [(row.price, volume) for", "last = [(row.price, volume * Fraction(row.action.loss_multiplier)) for")
-    ],
     "adjusters the wrong way round": [
         ("buy_adjuster if net > 0 else sell_adjuster", "buy_adjuster if net < 0 else sell_adjuster")
     ],
@@ -196,7 +204,6 @@ def _drop_small(""",
         )
     ],
 }
-SOURCE = Path(imbalance.__file__).read_text(encoding="utf-8")
 
 
 def failures(rules: Any) -> list[str]:
@@ -213,24 +220,25 @@ def failures(rules: Any) -> list[str]:
 
 
 @pytest.mark.parametrize("mistake", MISTAKES)
-def test_each_mistake_is_caught(mistake: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    source = SOURCE
-    for right, wrong in MISTAKES[mistake]:
-        assert source.count(right) == 1, "the rules have been rewritten: put this mistake in again"
-        source = source.replace(right, wrong)
-    module = ModuleType("imbalance_with_a_mistake")
-    monkeypatch.setitem(sys.modules, module.__name__, module)
-    exec(compile(source, mistake, "exec"), module.__dict__)  # noqa: S102 (our own source, with one mistake put in)
-    assert failures(module)
+def test_each_mistake_is_caught(mistake: str, planted: Callable[..., ModuleType]) -> None:
+    assert failures(planted(imbalance, MISTAKES[mistake]))
+
+
+# A few sizes, so that they often meet each other and the limits, give or take a tiny part. Elexon's have 18 places.
+sizes = st.builds(
+    lambda size, tiny, places: Decimal(size) + Decimal(tiny).scaleb(-places),
+    st.sampled_from(["-2", "-1", "-0.5", "-0.1", "0", "0.1", "0.5", "1", "2"]),
+    st.integers(-5, 5),
+    st.sampled_from([3, 10, 18, 25]),
+)
 
 
 @st.composite
 def some_actions(draw: st.DrawFn) -> list[Action]:
-    hundredths = st.integers(-500, 500).map(lambda n: Decimal(n) / 100)
     return [
         Action(
             unit=f"U{number}",
-            volume=draw(hundredths),
+            volume=draw(sizes),
             price=draw(st.integers(-5, 5).map(lambda n: Decimal(n * 10))),
             flagged=draw(st.booleans()),
             loss_multiplier=draw(st.sampled_from([Decimal("0.98"), Decimal(1), Decimal("1.02")])),
@@ -242,19 +250,27 @@ def some_actions(draw: st.DrawFn) -> list[Action]:
 @given(some_actions(), st.integers(-50, 50).map(Decimal))
 def test_what_must_always_hold(actions: list[Action], market_price: Decimal) -> None:
     result = system_price(dt.date(2026, 12, 1), actions, market_price=market_price)
-    tiny = Decimal("1e-20")
-    for part in result.actions:
-        volumes = [getattr(part, step) for step in STEPS]
-        assert abs(sum(volumes, ZERO) - part.action.volume) < tiny
-        assert all(volume * part.action.volume >= 0 for volume in volumes)
-    for step in ("arbitrage", "netted"):
-        assert abs(sum((getattr(part, step) for part in result.actions), ZERO)) < tiny
-    left = sum((part.used + part.beyond_last_mwh for part in result.actions), ZERO)
-    assert abs(left - result.net_volume) < tiny
-    used = sum((part.used for part in result.actions), ZERO)
-    assert abs(abs(used) - min(abs(result.net_volume), Decimal(1))) < tiny
+
+    def total(step: str, side: int = 0) -> Decimal:
+        return sum((getattr(x, step) for x in result.actions if x.action.volume * side >= 0), ZERO)
+
+    digits = Decimal("1e-26")  # each answer is cut to 28 digits, and nothing else is lost
+    with localcontext(prec=60):
+        for part in result.actions:
+            volumes = [getattr(part, step) for step in STEPS]
+            assert abs(sum(volumes, ZERO) - part.action.volume) < digits
+            assert all(volume * part.action.volume >= 0 for volume in volumes)
+            # An adjustment action is judged alone: all of it is small, or none.
+            assert part.small == (part.action.volume if abs(part.action.volume) < Decimal("0.1") else 0)
+        for step in ("arbitrage", "netted"):
+            assert abs(total(step, 1) + total(step, -1)) < digits
+        left = total("used") + total("beyond_last_mwh")
+        assert abs(left - result.net_volume) < digits
+        assert abs(left - (sum((x.volume for x in actions), ZERO) - total("small"))) < digits
+        assert abs(abs(total("used")) - min(abs(result.net_volume), Decimal(1))) < digits
     possible = [market_price, *(action.price for action in actions if action.price is not None)]
-    assert min(possible) - tiny <= result.price <= max(possible) + tiny
+    assert min(possible) <= result.price <= max(possible)
+    assert result.from_market_price or result.net_volume
 
 
 def observed(half_hour: Any) -> tuple[SystemPrice, list[str]]:
@@ -271,12 +287,33 @@ def test_the_same_answer_as_elexon_at_every_step(half_hour: Any) -> None:
 
 
 @pytest.mark.parametrize("half_hour", SEEN["known_differences"], ids=lambda half_hour: half_hour["why"])
-def test_where_we_follow_the_code_and_elexon_did_not(half_hour: Any) -> None:
+def test_where_we_differ_from_elexon_at_the_size_limit(half_hour: Any) -> None:
     result, differences = observed(half_hour)
     assert differences
     mine = [(part, row) for part, row in zip(result.actions, half_hour["stack"], strict=True) if not part.small]
     kept = sum((part.action.volume for part, row in mine if not row["dmatAdjustedVolume"]), ZERO)
     assert round(abs(kept), 9) == Decimal("0.1")
+
+
+THIRTIETH = Decimal("0.033333333333333333")
+
+
+def test_elexons_rounding_is_undone_only_where_we_can_tell() -> None:
+    assert THIRTIETH * 3 < Decimal("0.1") <= check.instructed(THIRTIETH) * 3
+    assert check.instructed(-THIRTIETH) * 3 <= Decimal("-0.1")
+    assert check.instructed(Decimal("0.058333333333333334")) == Decimal("0.05833333333333333333333333334")
+    assert str(check.instructed(Decimal("0.299999999999999989"))) == "0.3"
+    for other in ("0.0333", "0.0999999995", "12.3456789"):
+        assert check.instructed(Decimal(other)) == Decimal(other)
+
+
+def test_no_market_price_is_not_a_price_of_zero() -> None:
+    nothing_traded = [{"price": Decimal(50), "volume": Decimal(0)}]
+    assert check.market_price(nothing_traded) == 0
+    assert check.market_price([]) is None
+    half_hour = next(each for each in SEEN["half_hours"] if not each["stack"])
+    with pytest.raises(ValueError, match="has not published one"):
+        observed({**half_hour, "market_index": []})
 
 
 def test_the_comparison_notices_a_difference() -> None:

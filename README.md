@@ -186,7 +186,8 @@ Nothing is rounded to the penny, because how to round is up to your contract.
 |---|---|---|
 | Settlement periods | The 9,359 periods Elexon published for 195 days from 2016 to 2026, including every clock change | All match |
 | How much of each offer and bid was accepted | Elexon's volumes for every power station, wind farm, battery and other unit that had an instruction, on 45 days in 2026: 170,609 half hours, counting each unit separately | All match to within 0.001 MWh, after one change to follow Elexon's order |
-| System prices | Elexon's price, and what was left of every action after each step, on 85 days from 2024 to 2026: 4,080 half hours and over a million actions | 4,070 match at every step. In the other ten we follow the Code and Elexon's figures don't. One of those prices differs, by 17p |
+| System prices | Elexon's price, and what was left of every action after each step, on 105 days from November 2024 to December 2026: 5,040 half hours and over a million actions | 5,015 match at every step. In the other 25 our calculation differs from Elexon's published figures at the 0.1 MWh size limit. One price differs, by 17p |
+| System prices, older days | Elexon's price and net volume only, on 30 days from November 2018 to July 2024 | 1,425 of 1,438 prices match to within a penny |
 | Payments and charges | Elexon's results for the batteries we follow, from November 2023 to November 2026: over a million half hours, counting each unit separately | All match, allowing for the rounding in Elexon's files |
 | Gas days and therms | Examples worked out by hand from the official rules | All match |
 
