@@ -186,6 +186,41 @@ def test_local_times_that_repeat_are_two_hours() -> None:
         average_price(block, {first: Decimal(10), second: Decimal(30)}.items(), minutes=60)
 
 
+@pytest.mark.parametrize("minutes", [15, 30, 60])
+@pytest.mark.parametrize("hours", [(1,), (1, 2), (0, 2)], ids=str)
+def test_every_set_of_times(hours: tuple[int, ...], minutes: int) -> None:
+    """Any prices that start in three hours, on the quarter hour. A second rule says which ones make an average.
+
+    It looks at each quarter hour by itself. Those in the delivery need one price each, and no price may cover a
+    quarter hour on both sides of where an unbroken stretch starts or ends.
+    """
+    midnight, lasts = dt.datetime(2027, 1, 4, tzinfo=dt.UTC), minutes // 15
+    inside = {4 * hour + n for hour in hours for n in range(4)}
+    asked = Delivery(
+        tuple(Interval(midnight + dt.timedelta(hours=h), midnight + dt.timedelta(hours=h + 1)) for h in hours)
+    )
+    for chosen in range(2**12):
+        starts = [n for n in range(12) if chosen >> n & 1]
+        covered = [set(range(n, n + lasts)) for n in starts]
+        touching = [(n, quarters) for n, quarters in zip(starts, covered, strict=True) if quarters & inside]
+        right = all(quarters <= inside for _, quarters in touching)
+        right &= sorted(quarter for _, quarters in touching for quarter in quarters) == sorted(inside)
+        given_prices = [(midnight + n * dt.timedelta(minutes=15), Decimal(2**n)) for n in starts]
+        if right:
+            answer = Fraction(sum(2**n for n, _ in touching), len(touching))
+            assert average_price(asked, given_prices, minutes=minutes) == to_decimal(answer)
+        else:
+            with pytest.raises(ValueError, match=r"have no price|must start with a period"):
+                average_price(asked, given_prices, minutes=minutes)
+
+
+def test_the_error_names_the_first_price_that_does_not_fit() -> None:
+    block = EEX_GERMANY.block([dt.date(2027, 1, 4)], 8, 9)
+    quarters = [(quarter.start, Decimal(80)) for quarter in block.split(15)]
+    with pytest.raises(ValueError, match=r"the price at 2027-01-04 07:15:00\+00:00 must start with a period of 60"):
+        average_price(block, quarters, minutes=60)
+
+
 def test_prices_are_decimals() -> None:
     block = EEX_GERMANY.block([dt.date(2027, 1, 4)], 8, 9)
     with pytest.raises(TypeError, match="price must be a Decimal, not float"):
