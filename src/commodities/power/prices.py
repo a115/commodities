@@ -19,7 +19,7 @@ Decimal('71.13')
 from __future__ import annotations
 
 import datetime as dt
-from bisect import bisect_right
+from bisect import bisect_left
 from collections.abc import Iterable
 from decimal import Decimal
 from fractions import Fraction
@@ -37,17 +37,17 @@ def average_price(delivery: Delivery, prices: Iterable[tuple[dt.datetime, Decima
 
     - `prices`: when each period starts, and its price. In any order. For a dictionary, pass its `items()`,
       and key it by UTC: Python keeps only one of the two local hours when the clocks go back.
-    - `minutes`: how long each price lasts: 15, 30 or 60.
+    - `minutes`: how long each price lasts: 15, 30 or 60. Only you know this: it checks that the times fit.
 
-    Prices outside the delivery are ignored, so you can pass a whole month and ask for its peak. Below zero is a price
-    like any other, and so is zero. The answer has 28 digits: round it as your contract says.
+    Prices wholly outside the delivery are ignored, so you can pass a whole month and ask for its peak. Below zero is a
+    price like any other, and so is zero. The answer is rounded to 28 significant digits, a half to the even digit.
 
     If the prices change from hours to quarter hours part of the way through, average each part, then use
     `implied_price` to put them together.
 
-    Raises ValueError if a period has no price, or two; if a price starts part of the way through a period, as quarter
-    hours do when `minutes` is 60; if there are no hours, such as peak at a weekend; or for a time that has no timezone,
-    or that the clocks skipped. Raises TypeError for a price that is not a Decimal.
+    Raises ValueError if a period has no price, or two; if a price runs into the delivery without starting with one of
+    its periods, as quarter hours do when `minutes` is 60; if there are no hours, such as peak at a weekend; or for a
+    time that has no timezone, or that the clocks skipped. Raises TypeError for a price that is not a Decimal.
 
     >>> from commodities.power.delivery import EEX_GERMANY
     >>> morning = EEX_GERMANY.block([dt.date(2027, 1, 4)], 8, 10)
@@ -62,12 +62,13 @@ def average_price(delivery: Delivery, prices: Iterable[tuple[dt.datetime, Decima
         require_decimal(price, "price")
         given.append((require_aware(start, "start"), price))
     require_once((start for start, _ in given), "start")  # in UTC, where an hour that the clocks repeat is two
-    inside = {start: price for start, price in given if _covers(delivery, start)}
+    length = dt.timedelta(minutes=minutes)
+    inside = {start: price for start, price in given if _overlaps(delivery, start, start + length)}
     if missing := [start for start in periods if start not in inside]:
         raise ValueError(f"{len(missing)} of {len(periods)} periods have no price, the first at {missing[0]}")
     if len(inside) > len(periods):
-        part_way = min(inside.keys() - set(periods))
-        raise ValueError(f"the price at {part_way} must be at the start of a period of {minutes} minutes")
+        astray = min(inside.keys() - set(periods))
+        raise ValueError(f"the price at {astray} must start with a period of {minutes} minutes")
     return to_decimal(sum(map(Fraction, inside.values()), Fraction(0)) / len(periods))
 
 
@@ -80,9 +81,9 @@ def implied_price(target: Delivery, known: Iterable[tuple[Delivery, Decimal]]) -
     The hours themselves must fit, not only how many there are. These are the only two ways they can fit: it doesn't
     solve for a price that needs a longer chain of steps.
 
-    Everything is exact until the last division, which keeps 28 digits. But the prices you give may be rounded, and that
-    matters when a small part comes from a large whole. Work out one hour from a year and the rest of it, and a cent on
-    the year's price moves the answer by 87.60.
+    Everything is exact until the last division, which rounds to 28 digits. But the prices you give may be rounded, and
+    that matters when a small part comes from a large whole. Work out one hour from a year and the rest of it, and a
+    cent on the year's price moves the answer by 87.60.
 
     Raises ValueError if the deliveries overlap, leave a gap or don't fit the target, or if one has no hours. Raises
     TypeError for a price that is not a Decimal.
@@ -122,9 +123,9 @@ def _together(parts: Iterable[Delivery]) -> Delivery | None:
         return None
 
 
-def _covers(delivery: Delivery, time: dt.datetime) -> bool:
-    before = bisect_right(delivery.intervals, time, key=lambda interval: interval.start)
-    return before > 0 and time < delivery.intervals[before - 1].end
+def _overlaps(delivery: Delivery, start: dt.datetime, end: dt.datetime) -> bool:
+    before = bisect_left(delivery.intervals, end, key=lambda interval: interval.start)
+    return before > 0 and start < delivery.intervals[before - 1].end
 
 
 def _require_hours(delivery: Delivery, name: str) -> None:

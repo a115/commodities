@@ -36,12 +36,12 @@ The average price of a delivery, and the price of one that others add up to. A d
 
 | List | Given | Expect |
 |---|---|---|
-| `average` | `delivery`, `prices` (when each period starts, and its price) and `minutes`, the length of a period | `average`. Prices outside the delivery don't count |
+| `average` | `delivery`, `prices` (when each period starts, and its price) and `minutes`, the length of every period | `average`. Prices wholly outside the delivery don't count |
 | `average_refused` | the same | an error |
 | `implied` | `target`, and `known`: other deliveries with their prices | `price` |
 | `implied_refused` | the same | an error |
 
-An answer that never ends is cut to 28 digits. Compare as many as your system keeps.
+An answer with more than 28 significant digits is rounded to 28, and a half goes to the even digit (Python's `ROUND_HALF_EVEN`). Compare as many as your system keeps.
 
 ## cases/gb.json
 

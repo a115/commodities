@@ -69,7 +69,7 @@ def test_refused(work_out: Callable[..., Any], case: Any) -> None:
 
 # What the mistake is: the code to replace, and what to put there instead.
 MISSING = "if missing := [start for start in periods if start not in inside]:"
-INSIDE = "for start, price in given if _covers(delivery, start)}"
+INSIDE = "for start, price in given if _overlaps(delivery, start, start + length)}"
 ADDS_UP = "if _together(delivery for delivery, _ in known) == target:"
 LEFT = "if _together([target, *(delivery for delivery, _ in others)]) == whole[0]:"
 MISTAKES = {
@@ -83,7 +83,10 @@ MISTAKES = {
     "the last of two prices wins": [("require_once((start for start, _ in given),", "require_once((),")],
     "a price part of the way through is averaged too": [("if len(inside) > len(periods):", "if len(inside) < 0:")],
     "every price given is averaged": [(INSIDE, INSIDE.partition(" if ")[0] + "}")],
-    "the end is part of the period": [("time < delivery", "time <= delivery")],
+    "the end is part of the period": [("start < delivery", "start <= delivery")],
+    "only the start of a price has to be inside": [
+        ("start, start + length)", "start, start + dt.timedelta(microseconds=1))")
+    ],
     "every delivery counts the same": [("return delivery.hours * Fraction(price)", "return Fraction(price)")],
     "the right number of hours is enough": [
         (ADDS_UP, "if sum(delivery.hours for delivery, _ in known) == target.hours:"),

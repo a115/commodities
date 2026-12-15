@@ -17,7 +17,7 @@ short to count as ordinary ones (the CADL flag, paragraph 12) or the reserve sca
 
 The text was read in version 47.0, in force from 29 October 2026, with the limits of every version since 1 November
 2018. Earlier days averaged 50 MWh or more and are refused. Amounts are Decimal, in pounds per MWh.
-Everything is worked out exactly, with no tolerance, and only the answers are cut to 28 digits.
+Everything is worked out exactly, with no tolerance, and only the answers are rounded, to 28 digits.
 
 Sources: https://bscdocs.elexon.co.uk/bsc/bsc-section-t-settlement-and-trading-charges
 and, for the size limit that the Code lets its Panel change,

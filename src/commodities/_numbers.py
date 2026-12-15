@@ -1,4 +1,4 @@
-"""Numbers shared by every market. Settlement is worked out exactly, and only the answer is cut to 28 digits."""
+"""Numbers shared by every market. Settlement is worked out exactly, and only the answer is rounded, to 28 digits."""
 
 from __future__ import annotations
 
@@ -13,5 +13,5 @@ PRECISION = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
 
 def to_decimal(value: Fraction) -> Decimal:
-    """The exact value, or its first 28 digits if it never ends."""
+    """The exact value, or rounded to 28 significant digits, a half to the even one, if it has more."""
     return PRECISION.divide(Decimal(value.numerator), Decimal(value.denominator))
