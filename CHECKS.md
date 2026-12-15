@@ -18,7 +18,7 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
 
-Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average prices, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
 ## Contract hours
 
@@ -39,6 +39,20 @@ That checks the days, the blocks and the clock changes. We have not compared pea
 - Weeks are numbered by ISO 8601. The exchanges' rules say Monday to Sunday, not how to number them.
 
 To repeat it: `uv run python tools/check_delivery.py`. [`checks/power_delivery.json`](checks/power_delivery.json) has the results.
+
+## Average prices
+
+Germany's regulator, the Bundesnetzagentur, publishes the day-ahead price of every hour, and of every quarter hour since they began on 1 October 2025. It also publishes its own average for each day, month and year. We averaged the prices and compared: 2,903 days, 94 months and 7 years, from 1 January 2019 to 13 December 2026. All match to the cent, which is as far as it prints them.
+
+2025 is the hardest year: nine months of hours and three of quarter hours. `implied_price` puts the two parts together, and the answer is the published €89.32.
+
+On 15 December 2026 it had no prices for 21 November 2026, and no average for that day or that month. So those two are not compared.
+
+These averages are all base, so they don't check peak or off-peak in Germany. For Britain we compared 41 days of the Nord Pool auction, 30 September to 9 November 2026, including the day the clocks went back. Its averages for base, for 07:00 to 19:00 and for five other blocks all match ours to the penny. That comparison is not in the repository.
+
+Implied prices have no published figures to compare with. They rest on the hand-worked cases, on 2025, and on a test with random prices: average everything at once, or average the parts and put them together, and the answer is the same.
+
+To repeat it: `uv run python tools/check_prices.py`. [`checks/power_prices.json`](checks/power_prices.json) has the results.
 
 ## Settlement periods
 

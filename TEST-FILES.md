@@ -30,6 +30,19 @@ How many hours a power contract covers. `delivery` has the answers, and `deliver
 | `periods` | How many periods of that many `minutes` |
 | `settlement_periods` | How many British settlement periods, and the date and number of the `first` and `last` |
 
+## cases/power_prices.json
+
+The average price of a delivery, and the price of one that others add up to. A delivery has `contract`, `shape` and `days`, as in `cases/power_delivery.json`.
+
+| List | Given | Expect |
+|---|---|---|
+| `average` | `delivery`, `prices` (when each period starts, and its price) and `minutes`, the length of a period | `average`. Prices outside the delivery don't count |
+| `average_refused` | the same | an error |
+| `implied` | `target`, and `known`: other deliveries with their prices | `price` |
+| `implied_refused` | the same | an error |
+
+An answer that never ends is cut to 28 digits. Compare as many as your system keeps.
+
 ## cases/gb.json
 
 | List | Given | Expect |

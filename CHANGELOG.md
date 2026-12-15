@@ -1,5 +1,16 @@
 # Changes
 
+## 0.7.0, not released yet
+
+New: `commodities.power.prices`, arithmetic on the prices of power contracts.
+
+- `average_price`: the average over any `Delivery`, from your prices for each hour, half hour or quarter hour. It refuses a price that is missing, given twice, or for a different length of period.
+- `implied_price`: the price of one delivery from others that add up to it, or from a whole and its other parts. Off-peak from base and peak, a quarter from its months, or the month that is left. The hours themselves must fit, not only how many there are.
+- `cases/power_prices.json` has hand-worked cases for both, and input that must be refused.
+- `tools/check_prices.py` compares our averages with the ones that Germany's regulator publishes.
+
+Prices are `Decimal`. The library still has no market prices in it, and makes no forecast. Nothing has changed in existing functions.
+
 ## 0.6.0, 14 December 2026
 
 New: `commodities.power.delivery`, the hours that a power contract covers in Germany and Great Britain.

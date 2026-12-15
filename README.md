@@ -59,6 +59,37 @@ The library works out hours. It doesn't say which contracts an exchange lists: i
 
 `efa_block` gives the six four-hour blocks that the British day is traded in.
 
+## What is the average price over those hours?
+
+Give it the price of every hour, half hour or quarter hour, and ask for any contract. Here the price is £60, and £90 from 16:00 to 19:00:
+
+```python
+from decimal import Decimal
+
+from commodities.power.prices import average_price, implied_price
+
+monday = [march[0]]
+prices = {hour.start: Decimal(60) for hour in ICE_BRITAIN.base(monday).split(60)}
+prices |= {hour.start: Decimal(90) for hour in ICE_BRITAIN.block(monday, 16, 19).split(60)}
+
+average_price(ICE_BRITAIN.base(monday), prices.items(), minutes=60)  # Decimal('63.75')
+average_price(ICE_BRITAIN.peak(monday), prices.items(), minutes=60)  # Decimal('67.5')
+```
+
+You get an error, not an average, if an hour has no price or has two, or if you pass quarter hours and say they are hours.
+
+When you know the price of some contracts, you can work out another. If base for March is £80 and peak is £95, off-peak is not £65, because peak is much less than half of the month:
+
+```python
+base, peak, offpeak = ICE_BRITAIN.base(march), ICE_BRITAIN.peak(march), ICE_BRITAIN.offpeak(march)
+
+round(implied_price(offpeak, [(base, Decimal(80)), (peak, Decimal(95))]), 2)  # Decimal('71.13')
+```
+
+It does the same for a quarter from its three months, or for the month that is left when you know the quarter and the other two. The hours must fit exactly. June has as many hours as September, but it won't stand in for it.
+
+This is arithmetic, not a forecast or a valuation. A quoted quarter can differ from the average of its months. And it can't tell whether your prices belong together, so don't mix currencies, markets or days of trading.
+
 ## Half hours, and the days with 46 or 50 of them
 
 Electricity in Britain is metered and paid for by the half hour. Each half hour is called a settlement period, and they are numbered from 1 each day. Most days have 48. When the clocks go forward the day has 46, and when they go back it has 50.
@@ -233,6 +264,7 @@ Nothing is rounded to the penny, because how to round is up to your contract.
 |---|---|---|
 | German delivery days | Every quarter hour of Germany's day-ahead auction since it moved to quarter hours: 42,148 of them, on 439 days | All match |
 | British delivery days and EFA blocks | Every block in which the grid operator bought frequency response, from September 2021 to December 2026: 11,490 of them | All match |
+| Average prices, Germany | The regulator's own average for every day, month and year since 2019, from its prices for each hour and quarter hour: 3,004 averages | All match to the cent |
 | Settlement periods | The 9,359 periods Elexon published for 195 days from 2016 to 2026, including every clock change | All match |
 | How much of each offer and bid was accepted | Elexon's volumes for every power station, wind farm, battery and other unit that had an instruction, on 45 days in 2026: 170,609 half hours, counting each unit separately | All match to within 0.001 MWh, after one change to follow Elexon's order |
 | System prices | Elexon's price, and what was left of every action after each step, on 105 days from November 2024 to December 2026: 5,040 half hours and over a million actions | 5,015 match at every step. In the other 25 our calculation differs from Elexon's published figures at the 0.1 MWh size limit. One price differs, by 17p |
