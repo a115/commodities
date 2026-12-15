@@ -18,7 +18,7 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
 
-Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average prices, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
 ## Contract hours
 
@@ -40,11 +40,27 @@ That checks the days, the blocks and the clock changes. We have not compared pea
 
 To repeat it: `uv run python tools/check_delivery.py`. [`checks/power_delivery.json`](checks/power_delivery.json) has the results.
 
+## Average prices
+
+Germany's regulator, the Bundesnetzagentur, publishes the day-ahead price of every hour, and of every quarter hour since they began on 1 October 2025. It also publishes its own average for each day, month and year. We averaged the prices and compared: 2,903 days, 94 months and 7 years, from 1 January 2019 to 13 December 2026. All match to the cent, which is as far as it prints them.
+
+2025 is the hardest year: 6,551 hours up to September, then 8,836 quarter hours. We average each part, and `implied_price` weights the two by their hours. The answer is the published €89.32. Counting every price the same would give €90.97, because the quarter hours would count four times.
+
+On 15 December 2026 it had no prices for 21 November 2026, and no average for that day or that month. So those two are not compared.
+
+The repository has none of these prices, only how they compared. SMARD says that it is reviewing the licence for wholesale prices, so check its terms before you publish any yourself.
+
+These averages are all base. We found no published German average for peak or off-peak, so we have not compared those. For Britain we compared 41 days of the Nord Pool auction, 30 September to 9 November 2026, including the day the clocks went back. Its averages for base, for 07:00 to 19:00 and for five other blocks all match ours to the penny. That comparison is not in the repository.
+
+Implied prices have no published figures to compare with. They rest on the hand-worked cases, on 2025, and on two tests. One averages random prices all at once, then in parts, and must get the same answer. The other tries every way of giving up to three deliveries within three hours: `implied_price` must give the true price or refuse.
+
+To repeat it: `uv run python tools/check_prices.py`. [`checks/power_prices.json`](checks/power_prices.json) has the results.
+
 ## Settlement periods
 
 We compared all 9,359 periods that Elexon publishes for 195 days from 2016 to 2026, including every clock change. All match. To repeat it: `uv run python tools/check_against_elexon.py 2016 2026`.
 
-The clock changes come from your computer's timezone data, or from the `tzdata` package on Windows. The JSON files in `vectors/` say which release they used.
+The clock changes come from your computer's timezone data, or from the `tzdata` package on Windows. The files in `vectors/` use the release pinned in `uv.lock`.
 
 ## Accepted volumes
 
