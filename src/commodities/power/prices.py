@@ -77,8 +77,12 @@ def implied_price(target: Delivery, known: Iterable[tuple[Delivery, Decimal]]) -
     `known` is other deliveries and their prices. Either they add up to the target, as three months do to a quarter. Or
     one of them is the whole, and the target is what is left without the others, as off-peak is base without peak.
 
-    The hours themselves must fit, not only how many there are. The answer has 28 digits. When you work out a small part
-    from a large whole, a small error in a price you give becomes a larger one in the answer.
+    The hours themselves must fit, not only how many there are. These are the only two ways they can fit: it doesn't
+    solve for a price that needs a longer chain of steps.
+
+    Everything is exact until the last division, which keeps 28 digits. But the prices you give may be rounded, and that
+    matters when a small part comes from a large whole. Work out one hour from a year and the rest of it, and a cent on
+    the year's price moves the answer by 87.60.
 
     Raises ValueError if the deliveries overlap, leave a gap or don't fit the target, or if one has no hours. Raises
     TypeError for a price that is not a Decimal.

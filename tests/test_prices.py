@@ -6,6 +6,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from itertools import combinations, combinations_with_replacement
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -14,8 +15,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from commodities._numbers import to_decimal
 from commodities.power import delivery, prices
-from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, Convention, Delivery, month
+from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, Convention, Delivery, Interval, month
 from commodities.power.prices import average_price, implied_price
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -146,6 +148,28 @@ def test_the_parts_agree_with_the_whole(convention: Convention, data: st.DataObj
         (offpeak, [(peak, day), (base, whole)], night),
     ):
         assert abs(implied_price(target, known) - answer) < Decimal("1e-20")
+
+
+def test_every_way_of_giving_up_to_three_deliveries() -> None:
+    """With any deliveries inside three hours, the answer is the true price, or none is given."""
+    start = dt.datetime(2027, 1, 4, tzinfo=dt.UTC)
+    hours = [Interval(start + n * dt.timedelta(hours=1), start + (n + 1) * dt.timedelta(hours=1)) for n in range(3)]
+    true = dict(zip(hours, (Fraction(-7), Fraction(60), Fraction(1234, 10)), strict=True))
+    deliveries = [
+        (Delivery(some), to_decimal(sum((true[hour] for hour in some), Fraction(0)) / len(some)))
+        for size in (1, 2, 3)
+        for some in combinations(hours, size)
+    ]
+    answered = 0
+    for size in (1, 2, 3):
+        for known in combinations_with_replacement(deliveries, size):
+            for target, price in deliveries:
+                with suppress(ValueError):
+                    assert abs(implied_price(target, known) - price) < Decimal("1e-20")
+                    answered += 1
+    # Alone, 7. In parts: a pair of hours 3 ways, all three by a pair and an hour 3 ways or by hours 1. Each of these
+    # also gives any one of its parts from the rest: 6 + 6 + 3.
+    assert answered == 7 + 3 + 3 + 1 + 6 + 6 + 3
 
 
 def test_local_times_that_repeat_are_two_hours() -> None:

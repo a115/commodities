@@ -1,7 +1,7 @@
 [project]
 name = "commodities"
-version = "0.6.0"
-description = "The rules of commodity markets, as tested Python code: delivery calendars, units, settlement volumes, prices and payments. Each rule has its source, and test cases for any system. Power in Germany and Great Britain, and British gas."
+version = "0.7.0"
+description = "Energy trading calculations, checked against the official rules: power contract hours and average prices in Germany and Great Britain, British gas days, settlement periods and balancing payments. With test files for any system."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

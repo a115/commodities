@@ -11,6 +11,8 @@ New: `commodities.power.prices`, arithmetic on the prices of power contracts.
 
 Prices are `Decimal`. The library still has no market prices in it, and makes no forecast. Nothing has changed in existing functions.
 
+The README is shorter, and the guide to British balancing payments is now its own page, `BALANCING.md`. Three files have gone from `vectors/`: `gb_settlement_periods.json`, `gb_gas_days.json` and `gas_units.json`. The first had the same periods as the spreadsheet of that name, which stays. `cases/gb.json` has gas days and units, worked out by hand.
+
 ## 0.6.0, 14 December 2026
 
 New: `commodities.power.delivery`, the hours that a power contract covers in Germany and Great Britain.

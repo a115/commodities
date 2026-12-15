@@ -3,7 +3,7 @@
  "compared_on": "2026-12-15",
  "library": "commodities 0.7.0, before its release",
  "fields": {
-  "day, month, year": "Germany's day-ahead price: our average against the one the Bundesnetzagentur publishes (SMARD.de, CC BY 4.0)",
+  "day, month, year": "Germany's day-ahead price: our average against the one the Bundesnetzagentur publishes (SMARD.de)",
   "compared": "how many averages",
   "unpublished": "the first day of each one left out, because they publish neither its prices nor its average",
   "differ": "what is more than half a cent away"

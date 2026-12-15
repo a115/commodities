@@ -3,7 +3,7 @@
     uv run python tools/check_prices.py               # to the last day we recorded
     uv run python tools/check_prices.py 2026-12-13    # to a day of your choice
 
-The Bundesnetzagentur (SMARD.de, CC BY 4.0) publishes the day-ahead price of every hour, of every quarter hour since
+The Bundesnetzagentur (SMARD.de) publishes the day-ahead price of every hour, of every quarter hour since
 they began on 1 October 2025, and its own average for every day, month and year. We average the prices, and must get its
 averages to the cent. 2025 has nine months of hours and three of quarter hours, so `implied_price` puts them together.
 
