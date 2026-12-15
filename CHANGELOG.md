@@ -1,6 +1,6 @@
 # Changes
 
-## 0.7.0, not released yet
+## 0.7.0, 15 December 2026
 
 New: `commodities.power.prices`, arithmetic on the prices of power contracts.
 
