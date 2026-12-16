@@ -4,13 +4,15 @@ import copy
 import datetime as dt
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal, localcontext
+from itertools import combinations
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from commodities.power.gb import SettlementPeriod, imbalance
@@ -235,42 +237,100 @@ sizes = st.builds(
 
 @st.composite
 def some_actions(draw: st.DrawFn) -> list[Action]:
-    return [
-        Action(
-            unit=f"U{number}",
-            volume=draw(sizes),
-            price=draw(st.integers(-5, 5).map(lambda n: Decimal(n * 10))),
-            flagged=draw(st.booleans()),
-            loss_multiplier=draw(st.sampled_from([Decimal("0.98"), Decimal(1), Decimal("1.02")])),
+    """Few units, pairs and prices, so that instructions share a pair, prices tie and the two sides often balance."""
+    actions: list[Action] = []
+    taken = set()
+    for number in range(draw(st.integers(0, 8))):
+        volume, flagged = draw(sizes), draw(st.booleans())
+        price = draw(st.integers(-3, 3).map(lambda n: Decimal(n * 10)))
+        unit, pair, acceptance = f"U{number}", None, None
+        if draw(st.booleans()):
+            unit, pair = draw(st.sampled_from("AB")), draw(st.sampled_from([-1, 1]))
+            acceptance = draw(st.integers(1, 3))
+            if volume and (unit, pair, acceptance, volume > 0) in taken:
+                continue
+            taken.add((unit, pair, acceptance, volume > 0))
+        actions.append(
+            Action(
+                unit,
+                volume,
+                None if flagged and draw(st.booleans()) else price,
+                pair=pair,
+                acceptance=acceptance,
+                flagged=flagged,
+                loss_multiplier=draw(st.sampled_from([Decimal("0.98"), Decimal(1), Decimal("1.02")])),
+            )
         )
-        for number in range(draw(st.integers(0, 8)))
-    ]
+    return actions
 
 
-@given(some_actions(), st.integers(-50, 50).map(Decimal))
-def test_what_must_always_hold(actions: list[Action], market_price: Decimal) -> None:
-    result = system_price(dt.date(2026, 12, 1), actions, market_price=market_price)
+adjusters = st.sampled_from([Decimal(0), Decimal(7), Decimal(-3)])
+
+
+@given(some_actions(), st.integers(-50, 50).map(Decimal), adjusters, adjusters)
+def test_what_must_always_hold(actions: list[Action], market_price: Decimal, buy: Decimal, sell: Decimal) -> None:
+    result = system_price(
+        dt.date(2026, 12, 1), actions, market_price=market_price, buy_adjuster=buy, sell_adjuster=sell
+    )
 
     def total(step: str, side: int = 0) -> Decimal:
         return sum((getattr(x, step) for x in result.actions if x.action.volume * side >= 0), ZERO)
 
-    digits = Decimal("1e-26")  # each answer is cut to 28 digits, and nothing else is lost
+    def counted_together(one: Action) -> Decimal:
+        """An adjustment action is judged alone, and an instruction with the others on its offer, or on its bid."""
+        if one.pair is None:
+            return abs(one.volume)
+        alike = [x for x in actions if (x.unit, x.pair) == (one.unit, one.pair) and x.volume * one.volume > 0]
+        return abs(sum((x.volume for x in alike), ZERO))
+
+    digits = Decimal("1e-26")  # each answer is rounded to 28 digits, and nothing else is lost
     with localcontext(prec=60):
         for part in result.actions:
             volumes = [getattr(part, step) for step in STEPS]
             assert abs(sum(volumes, ZERO) - part.action.volume) < digits
             assert all(volume * part.action.volume >= 0 for volume in volumes)
-            # An adjustment action is judged alone: all of it is small, or none.
-            assert part.small == (part.action.volume if abs(part.action.volume) < Decimal("0.1") else 0)
+            assert part.small == (part.action.volume if counted_together(part.action) < Decimal("0.1") else 0)
         for step in ("arbitrage", "netted"):
             assert abs(total(step, 1) + total(step, -1)) < digits
         left = total("used") + total("beyond_last_mwh")
         assert abs(left - result.net_volume) < digits
         assert abs(left - (sum((x.volume for x in actions), ZERO) - total("small"))) < digits
         assert abs(abs(total("used")) - min(abs(result.net_volume), Decimal(1))) < digits
+        # Actions at one price share each step in proportion to their size.
+        for one, two in combinations([part for part in result.actions if not part.small], 2):
+            if one.action.volume * two.action.volume > 0 and one.action.price == two.action.price:
+                for step in STEPS if one.repriced == two.repriced else ("arbitrage", "netted"):
+                    shares = getattr(one, step) * two.action.volume - getattr(two, step) * one.action.volume
+                    assert abs(shares) < 10 * digits
     possible = [market_price, *(action.price for action in actions if action.price is not None)]
-    assert min(possible) <= result.price <= max(possible)
+    added = (buy if result.net_volume > 0 else sell) if result.net_volume else ZERO
+    assert min(possible) <= result.price - added <= max(possible)
     assert result.from_market_price or result.net_volume
+
+
+@given(some_actions(), st.data())
+def test_an_action_of_zero_volume_changes_nothing(actions: list[Action], data: st.DataObject) -> None:
+    """Wherever it goes in the list, and even beside the same instruction."""
+    place = data.draw(st.integers(0, len(actions)))
+    like = data.draw(
+        st.sampled_from([*actions, Action("new", ZERO, Decimal(900)), Action("new", ZERO, None, flagged=True)])
+    )
+    added = [*actions[:place], replace(like, volume=ZERO), *actions[place:]]
+    before, after = (
+        system_price(dt.date(2026, 12, 1), each, market_price=Decimal(25), buy_adjuster=Decimal(7))
+        for each in (actions, added)
+    )
+    assert replace(after, actions=before.actions) == before
+    assert (*after.actions[:place], *after.actions[place + 1 :]) == before.actions
+
+
+@given(some_actions(), st.data())
+def test_the_same_instruction_twice_is_always_refused(actions: list[Action], data: st.DataObject) -> None:
+    instructions = [action for action in actions if action.pair is not None and action.volume]
+    assume(instructions)
+    again = replace(data.draw(st.sampled_from(instructions)), price=Decimal(1), flagged=False)
+    with pytest.raises(ValueError, match="each instruction must appear once"):
+        system_price(dt.date(2026, 12, 1), [*actions, again], market_price=ZERO)
 
 
 def observed(half_hour: Any) -> tuple[SystemPrice, list[str]]:

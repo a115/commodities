@@ -25,12 +25,12 @@ import datetime as dt
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from fractions import Fraction
 from itertools import combinations, pairwise
 
 from commodities._checks import require_above_zero, require_aware, require_decimal, require_int, require_once
-from commodities._numbers import PRECISION, ZERO, to_decimal
+from commodities._numbers import ZERO, to_decimal
 from commodities.power.gb import SettlementPeriod
 
 __all__ = [
@@ -184,8 +184,7 @@ class NonDelivery:
     @property
     def charge(self) -> Decimal:
         """Pounds taken from the unit: zero or more, for a loss multiplier above zero."""
-        with localcontext(PRECISION):
-            return sum((line.charge for line in self.lines), ZERO)
+        return to_decimal(sum((Fraction(line.charge) for line in self.lines), Fraction(0)))
 
 
 def _checked(pairs: Iterable[AcceptedPair], loss_multiplier: Decimal) -> tuple[AcceptedPair, ...]:
@@ -378,14 +377,11 @@ def cashflow(pairs: Iterable[AcceptedPair], *, loss_multiplier: Decimal) -> Deci
     Decimal('-300')
     """
     pairs = _checked(pairs, loss_multiplier)
-    with localcontext(PRECISION):
-        return sum(
-            (
-                (pair.offer_volume * pair.offer_price + pair.bid_volume * pair.bid_price) * loss_multiplier
-                for pair in pairs
-            ),
-            ZERO,
-        )
+    paid = (
+        Fraction(pair.offer_volume) * Fraction(pair.offer_price) + Fraction(pair.bid_volume) * Fraction(pair.bid_price)
+        for pair in pairs
+    )
+    return to_decimal(sum(paid, Fraction(0)) * Fraction(loss_multiplier))
 
 
 def non_delivery(
@@ -432,23 +428,25 @@ def non_delivery(
     ):
         require_decimal(value, name)
 
-    with localcontext(PRECISION):
-        shortfall = expected_volume - metered_volume
-        offer_volume = min(max(shortfall, ZERO), sum((pair.offer_volume for pair in pairs), ZERO))
-        bid_volume = max(min(shortfall, ZERO), sum((pair.bid_volume for pair in pairs), ZERO))
+    shortfall = Fraction(expected_volume) - Fraction(metered_volume)
+    offer_volume = min(max(shortfall, Fraction(0)), sum((Fraction(pair.offer_volume) for pair in pairs), Fraction(0)))
+    bid_volume = max(min(shortfall, Fraction(0)), sum((Fraction(pair.bid_volume) for pair in pairs), Fraction(0)))
 
-        lines = []
-        left = offer_volume
-        for pair in sorted(pairs, key=lambda pair: pair.offer_price, reverse=True):
-            if volume := min(pair.offer_volume, left):
-                spread = max(pair.offer_price - system_buy_price, ZERO)
-                lines.append(NonDeliveryLine(pair.number, "offer", volume, volume * spread * loss_multiplier))
-                left -= volume
-        left = bid_volume
-        for pair in sorted(pairs, key=lambda pair: pair.bid_price):
-            if volume := max(pair.bid_volume, left):
-                spread = min(pair.bid_price - system_sell_price, ZERO)
-                # Adding zero turns the -0 of a free undelivered bid into 0.
-                lines.append(NonDeliveryLine(pair.number, "bid", volume, volume * spread * loss_multiplier + ZERO))
-                left -= volume
-        return NonDelivery(offer_volume, bid_volume, tuple(lines))
+    undelivered = []
+    left = offer_volume
+    for pair in sorted(pairs, key=lambda pair: pair.offer_price, reverse=True):
+        if volume := min(Fraction(pair.offer_volume), left):
+            spread = max(Fraction(pair.offer_price) - Fraction(system_buy_price), Fraction(0))
+            undelivered.append((pair.number, "offer", volume, spread))
+            left -= volume
+    left = bid_volume
+    for pair in sorted(pairs, key=lambda pair: pair.bid_price):
+        if volume := max(Fraction(pair.bid_volume), left):
+            spread = min(Fraction(pair.bid_price) - Fraction(system_sell_price), Fraction(0))
+            undelivered.append((pair.number, "bid", volume, spread))
+            left -= volume
+    lines = tuple(
+        NonDeliveryLine(number, side, to_decimal(volume), to_decimal(volume * spread * Fraction(loss_multiplier)))
+        for number, side, volume, spread in undelivered
+    )
+    return NonDelivery(to_decimal(offer_volume), to_decimal(bid_volume), lines)

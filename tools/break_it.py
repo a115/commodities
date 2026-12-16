@@ -10,7 +10,8 @@ they would fail at any change.
 
 Some breaks change nothing that anyone could see, such as dividing by -1 instead of multiplying. Those are in
 `checks/unnoticed_breaks.json`, each with its reason. This fails if it finds one that is not there, or if one that is
-there has gone. Then write a test, or a reason. It can't find a rule that nobody wrote.
+there has gone, or if the tests on one took over ten minutes. Then write a test, or a reason. It can't find a rule that
+nobody wrote.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ COMPARE = {
 }
 ARITHMETIC = {ast.Add: "-", ast.Sub: "+", ast.Mult: "/", ast.Div: "*", ast.FloorDiv: "*", ast.Mod: "//"}
 TESTS = ["-x", "-q", "-p", "no:cacheprovider", "--doctest-modules", "-k", "not each_mistake and not caught"]
-NOTICED, UNNOTICED = 1, 0  # what pytest returns when a test fails, and when all of them pass
+NOTICED, UNNOTICED, TOO_LONG = 1, 0, -1  # what pytest returns if a test fails, and if none does; -1 is ours
 
 
 class Break(NamedTuple):
@@ -125,7 +126,7 @@ def run_tests(copy: Path) -> int:
     try:
         return subprocess.run(command, cwd=copy, env=env, capture_output=True, timeout=600, check=False).returncode  # noqa: S603
     except subprocess.TimeoutExpired:
-        return NOTICED  # a loop that never ends is hard to miss
+        return TOO_LONG  # a loop that never ends, or only a busy computer
 
 
 def main() -> int:
@@ -160,17 +161,19 @@ def main() -> int:
         with ThreadPoolExecutor(jobs) as pool:
             codes = list(pool.map(attempt, every))
 
-    if strange := set(codes) - {NOTICED, UNNOTICED}:
+    slow = sorted(one[:3] for one, code in zip(every, codes, strict=True) if code == TOO_LONG)
+    if strange := set(codes) - {NOTICED, UNNOTICED, TOO_LONG}:
         print(f"pytest stopped without an answer: exit codes {sorted(strange)}")
         return 1
     found = {one[:3] for one, code in zip(every, codes, strict=True) if code == UNNOTICED}
     print(
         f"{len(every)} breaks. {codes.count(UNNOTICED)} went unnoticed, and {len(found & known)} have a known reason."
     )
-    for title, rows in (("New", found - known), ("Recorded, but no longer found", known - found)):
+    lists = (("New", found - known), ("Recorded, but no longer found", known - found), ("Ran out of time", slow))
+    for title, rows in lists:
         for file, was, becomes in sorted(rows):
             print(f"\n{title}: {file}\n  was      {was}\n  becomes  {becomes}")
-    return int(found != known)
+    return int(found != known or bool(slow))
 
 
 if __name__ == "__main__":

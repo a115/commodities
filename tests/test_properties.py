@@ -3,13 +3,23 @@
 import datetime as dt
 from decimal import Decimal
 from fractions import Fraction
-from itertools import pairwise
+from itertools import pairwise, permutations
 
 from hypothesis import given
 from hypothesis import strategies as st
 
+from commodities._numbers import to_decimal
 from commodities.power.gb import SettlementPeriod
-from commodities.power.gb.balancing import Acceptance, AcceptedVolumes, BidOffer, Ramp, accepted_volumes
+from commodities.power.gb.balancing import (
+    Acceptance,
+    AcceptedPair,
+    AcceptedVolumes,
+    BidOffer,
+    Ramp,
+    accepted_volumes,
+    cashflow,
+    non_delivery,
+)
 
 PERIOD = SettlementPeriod(dt.date(2026, 12, 1), 20)
 TINY = Decimal("1e-20")
@@ -91,3 +101,56 @@ def test_repeating_an_instruction_moves_nothing_more(
     once = work_out(plan, up, down, [*instructions, plan])
     twice = work_out(plan, up, down, [*instructions, plan, plan])
     assert once.lines == twice.lines
+
+
+THIRD = Decimal("0.3333333333333333333333333333")
+amounts = st.sampled_from([Decimal(0), THIRD, 2 * THIRD, Decimal("0.1"), Decimal(10), Decimal(1000)])
+money = st.integers(-3, 9).map(lambda n: Decimal(n * 10))
+
+
+@given(
+    st.lists(st.tuples(money, amounts, money, amounts), max_size=4),
+    st.tuples(amounts, amounts),
+    st.tuples(money, money),
+    st.sampled_from([Decimal(1), Decimal("0.987654321")]),
+)
+def test_non_delivery_worked_out_a_second_way(
+    given_pairs: list[tuple[Decimal, Decimal, Decimal, Decimal]],
+    meter: tuple[Decimal, Decimal],
+    system: tuple[Decimal, Decimal],
+    loss: Decimal,
+) -> None:
+    """In exact fractions, and with no running total: a pair gets what is left after every pair that ranks before it."""
+    pairs = [AcceptedPair(n, offer, up, bid, -down) for n, (offer, up, bid, down) in enumerate(given_pairs, 1)]
+    (expected, metered), (buy, sell) = meter, system
+    gap = Fraction(expected) - Fraction(metered)
+    sides = {
+        "offer": (1, buy, [(-p.offer_price, p.number, Fraction(p.offer_volume), p.offer_price) for p in pairs]),
+        "bid": (-1, sell, [(p.bid_price, p.number, -Fraction(p.bid_volume), p.bid_price) for p in pairs]),
+    }
+    lines, totals = [], []
+    for side, (sign, against, ranked) in sides.items():
+        totals.append(to_decimal(sign * min(max(sign * gap, Fraction(0)), sum((r[2] for r in ranked), Fraction(0)))))
+        for rank, number, size, price in sorted(ranked):
+            before = sum((r[2] for r in ranked if r[:2] < (rank, number)), Fraction(0))
+            volume = min(max(sign * gap - before, Fraction(0)), size)
+            worse = max(sign * (Fraction(price) - Fraction(against)), Fraction(0))
+            if volume:
+                lines.append((number, side, to_decimal(sign * volume), to_decimal(volume * worse * Fraction(loss))))
+    paid = sum(
+        Fraction(p.offer_volume) * Fraction(p.offer_price) + Fraction(p.bid_volume) * Fraction(p.bid_price)
+        for p in pairs
+    )
+    for order in permutations(pairs):
+        result = non_delivery(
+            order,
+            expected_volume=expected,
+            metered_volume=metered,
+            system_buy_price=buy,
+            system_sell_price=sell,
+            loss_multiplier=loss,
+        )
+        assert [result.offer_volume, result.bid_volume] == totals
+        assert cashflow(order, loss_multiplier=loss) == to_decimal(Fraction(paid) * Fraction(loss))
+        if order == tuple(pairs):  # pairs at one price are taken in the order given
+            assert [(x.pair, x.side, x.volume, x.charge) for x in result.lines] == lines

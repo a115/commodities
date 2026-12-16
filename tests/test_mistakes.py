@@ -8,12 +8,14 @@ import json
 from collections.abc import Callable
 from contextlib import suppress
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
 
+from commodities._numbers import to_decimal
 from commodities.power.gb import SettlementPeriod, balancing
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,14 +26,19 @@ MISTAKES = {
     "offers cheapest first": [("pair.offer_price, reverse=True", "pair.offer_price")],
     "bids dearest first": [("key=lambda pair: pair.bid_price)", "key=lambda pair: pair.bid_price, reverse=True)")],
     "bids ranked by offer price": [("key=lambda pair: pair.bid_price)", "key=lambda pair: pair.offer_price)")],
-    "offers against the sell price": [("pair.offer_price - system_buy_price", "pair.offer_price - system_sell_price")],
-    "bids against the buy price": [("pair.bid_price - system_sell_price", "pair.bid_price - system_buy_price")],
-    "no loss multiplier on a bid charge": [("volume * spread * loss_multiplier + ZERO", "volume * spread + ZERO")],
-    "a negative buy price as zero": [("- system_buy_price", "- max(system_buy_price, ZERO)")],
-    "a negative sell price as zero": [("- system_sell_price", "- max(system_sell_price, ZERO)")],
-    "a negative offer price as zero": [("* pair.offer_price +", "* max(pair.offer_price, ZERO) +")],
+    "offers against the sell price": [("- Fraction(system_buy_price)", "- Fraction(system_sell_price)")],
+    "bids against the buy price": [("- Fraction(system_sell_price)", "- Fraction(system_buy_price)")],
+    "no loss multiplier on a bid charge": [
+        ("* Fraction(loss_multiplier)))", "* (Fraction(loss_multiplier) if side == 'offer' else 1)))")
+    ],
+    "a negative buy price as zero": [("- Fraction(system_buy_price)", "- max(Fraction(system_buy_price), 0)")],
+    "a negative sell price as zero": [("- Fraction(system_sell_price)", "- max(Fraction(system_sell_price), 0)")],
+    "a negative offer price as zero": [("* Fraction(pair.offer_price) +", "* max(Fraction(pair.offer_price), 0) +")],
     "no limit at the accepted offers": [
-        ("min(max(shortfall, ZERO), sum((pair.offer_volume for pair in pairs), ZERO))", "max(shortfall, ZERO)")
+        (
+            "min(max(shortfall, Fraction(0)), sum((Fraction(pair.offer_volume) for pair in pairs), Fraction(0)))",
+            "max(shortfall, Fraction(0))",
+        )
     ],
     "instructions in the order they arrive": [
         ("sorted(acceptances, key=lambda acceptance: acceptance.number)", "list(acceptances)")
@@ -148,7 +155,8 @@ def failures(module: Any) -> list[str]:
         expected = [
             (x["pair"], x["side"], Decimal(x["volume"]), Decimal(x["charge"])) for x in case.get("undelivered", [])
         ]
-        right = result.offer_volume + result.bid_volume == sum(line.volume for line in result.lines)
+        total = to_decimal(sum((Fraction(line.volume) for line in result.lines), Fraction(0)))
+        right = result.offer_volume + result.bid_volume == total
         right &= (paid, result.charge) == (Decimal(case["cashflow"]), Decimal(case["charge"]))
         if not right or ("undelivered" in case and lines != expected):
             wrong.append(case["why"])
