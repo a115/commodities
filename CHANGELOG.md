@@ -1,6 +1,6 @@
 # Changes
 
-## 0.8.0, not released yet
+## 0.8.0, 16 December 2026
 
 Power contracts across Europe, and prices straight from pandas:
 

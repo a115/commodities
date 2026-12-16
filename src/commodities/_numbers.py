@@ -21,7 +21,10 @@ def to_decimal(value: Fraction) -> Decimal:
 
 
 def exact(value: float | Decimal | numbers.Real) -> tuple[int, int]:
-    """The number as a whole number over another, with nothing lost. Takes NumPy's numbers, which pandas can give."""
+    """The number as a whole number over another. Takes NumPy's numbers, which pandas can give.
+
+    Nothing is lost, unless a number has more digits than a float, as NumPy's longdouble can. It is rounded first.
+    """
     if isinstance(value, (float, Decimal)):
         return value.as_integer_ratio()
     if isinstance(value, numbers.Rational):  # NumPy's whole numbers are, and would overflow if not made Python's

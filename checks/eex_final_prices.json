@@ -1,7 +1,7 @@
 {
  "about": "What we compared EEX's final prices with. To repeat it: uv run python tools/check_eex_prices.py",
  "compared_on": "2026-12-16",
- "library": "commodities 0.8.0, before its release",
+ "library": "commodities 0.8.0",
  "fields": {
   "compared": "how many final prices, by the shape of the future",
   "by country": "the same, for each country or price zone",
