@@ -88,7 +88,9 @@ MISTAKES = {
     "only the start of a price has to be inside": [
         ("start, start + length)", "start, start + dt.timedelta(microseconds=1))")
     ],
-    "every delivery counts the same": [("return delivery.hours * Fraction(price)", "return Fraction(price)")],
+    "every delivery counts the same": [
+        ("return delivery.hours * Fraction(*exact(price))", "return Fraction(*exact(price))")
+    ],
     "the right number of hours is enough": [
         (ADDS_UP, "if sum(delivery.hours for delivery, _ in known) == target.hours:"),
         (LEFT, "if target.hours + sum(delivery.hours for delivery, _ in others) == whole[0].hours:"),
@@ -246,16 +248,28 @@ def test_prices_are_all_decimals_or_none() -> None:
         implied_price(EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 10), parts)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("kind", ["float64", "float32", "int64"])
-def test_a_pandas_column(kind: Any) -> None:
-    march = EEX_EUROPE.base(month(2027, 3))
-    hours = pd.date_range("2027-03-01", "2027-04-01", freq="h", tz="Europe/Berlin", inclusive="left")
-    column = pd.Series(range(743), index=hours).astype(kind)
-    assert average_price(march, column.items(), minutes=60) == 371.0
-    if kind != "int64":
-        column.iloc[5] = float("nan")
-        with pytest.raises(ValueError, match="price must be a finite number, not nan"):
-            average_price(march, column.items(), minutes=60)
+@pytest.mark.parametrize("kind", ["float64", "float32", "int64", "Float64", "Float32", "Int64", "Int16", "UInt8"])
+def test_a_pandas_column(kind: str) -> None:
+    hours = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 12)
+    parts = [EEX_EUROPE.block([dt.date(2027, 1, 4)], hour, hour + 1) for hour in range(8, 12)]
+    index = pd.date_range("2027-01-04 08:00", periods=4, freq="h", tz="Europe/Berlin")
+    column = pd.Series([250, 251, 252, 254], index=index).astype(kind)  # the total is more than a UInt8 can hold
+    for answer in (
+        average_price(hours, column.items(), minutes=60),
+        implied_price(hours, zip(parts, (price for _, price in column.items()), strict=True)),
+    ):
+        assert type(answer) is float
+        assert answer == 251.75
+
+
+def test_a_missing_price_in_a_pandas_column() -> None:
+    hours = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 12)
+    index = pd.date_range("2027-01-04 08:00", periods=4, freq="h", tz="Europe/Berlin")
+    with pytest.raises(ValueError, match="price must be a finite number, not nan"):
+        average_price(hours, pd.Series([80, 81, None, 82], index=index).items(), minutes=60)
+    for kind in ("Float64", "Int64"):
+        with pytest.raises(TypeError, match="price must be a number, not NAType"):
+            average_price(hours, pd.Series([80, 81, None, 82], index=index, dtype=kind).items(), minutes=60)
 
 
 def test_the_answer_does_not_depend_on_your_decimal_settings() -> None:

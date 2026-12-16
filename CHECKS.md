@@ -8,7 +8,7 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 
 | Rule | Covers | Source |
 |---|---|---|
-| EEX contract hours | The hours in force on 20 November 2026 | [EEX Contract Specifications 0106a](https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf), 1.1.3, 1.1.5, 1.1.7 and 2.2.1.2; for the clock, [EPEX SPOT's index rules](https://www.epexspot.com/sites/default/files/download_center_files/EPEX%20SPOT%20Indices%202019-05_final.pdf), July 2026, 1.1.4 |
+| EEX contract hours | The hours in force on 20 November 2026 | [EEX Benchmark Statements 20a](https://www.eex.com/fileadmin/EEX/Downloads/Trading/Benchmark/20260902_Benchmark_Statements_020a.pdf), 2 September 2026, section 3; [EEX Contract Specifications 0106a](https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf), 1.1.3, 1.1.5, 1.1.7 and 2.2.1.2 |
 | British contract hours | The contracts by calendar month. Read on 14 December 2026 | [ICE Futures Europe, Section W](https://www.ice.com/publicdocs/contractregs/33_SECTION_W.pdf), "Delivery Day", "Month Contract" and "Quarter Contract"; the specifications of [base](https://www.ice.com/products/20788778) and [peak](https://www.ice.com/products/20799523) |
 | EFA blocks and the British weekend | | Platts' power methodology, in [a 2008 paper to the European regulators](https://www.esma.europa.eu/sites/default/files/Platts_1.pdf). We could not read the current edition |
 | Settlement days and periods | Any date. Future ones follow today's clock-change law | [BSC Section X](https://bscdocs.elexon.co.uk/bsc/bsc-section-x-2-technical-glossary), Annex X-1 and Annex X-2 paragraph 4.3 |
@@ -28,15 +28,17 @@ Every rule also has cases in `cases/`, worked out by hand from the source. The l
 
 **The rest of Europe, and peak.** When a month is over, EEX publishes the price at which each of its power futures settles, which is the average of the day-ahead auction over the contract's hours. We averaged the same auction over our hours for twelve months, December 2025 to November 2026, in 30 countries and price zones: 351 base prices, 143 Monday to Friday peaks and 12 Spanish Monday to Sunday peaks. All 506 match to the cent. Ten more could not be compared, because some auction prices were missing. [`checks/eex_final_prices.json`](checks/eex_final_prices.json) lists them.
 
-**Which clock.** EEX's rule 1.1.3 says that hours are in the local time of each market. Its final prices say otherwise. Romania, Bulgaria, Greece, Finland and Ireland don't keep German time. Of their 69 prices, all match on the German clock, and one would also match on the local clock. The auction explains it: EPEX SPOT defines base as 00:00 to 24:00 and peak as 08:00 to 20:00 in Central European time, for every country. So `EEX_EUROPE` follows the German clock.
+**Which clock.** Two EEX documents differ. The Contract Specifications say that hours are in the local time of each market (1.1.3). The Benchmark Statements, which set out how EEX works out the final prices, give 00:00 to 24:00 for base and 08:00 to 20:00 for peak in Central European time, for every country in Europe (section 3). EEX's power futures are all settled in cash, at those final prices, so `EEX_EUROPE` follows the Benchmark Statements.
 
-**British futures on EEX.** They settle on EPEX SPOT's British auction, and its rules put 00:00 Central European time at 23:00 in Britain. That makes their hours the same as ICE's. We had no EPEX SPOT prices for Britain to check it with. Italy and the Nordic system price are not compared either, for the same reason.
+The prices agree. Romania, Bulgaria, Greece, Finland and Ireland don't keep German time. Of their 69 final prices, all match in German time, and only one would also match on the local clock. If you use a future to hedge power that you deliver by the local clock, the two can be an hour apart.
+
+**British futures on EEX.** The same section covers them, so their base starts at 23:00 in Britain and their peak is 07:00 to 19:00. Those are ICE's hours too. We had no free source of EPEX SPOT's British prices to check that with. Italy and the Nordic system price are not compared either, for the same reason.
 
 We have not compared off-peak hours or British peak hours with published figures in this repository. Those rest on the exchanges' rules, the hand-worked cases and a second way of counting: the tests read the local clock at every quarter hour around some random days, and must find the same ones. They do that for every possible `block` around both clock changes too. They also check that the parts of a contract always add up to the whole.
 
 **What to watch for**
 
-- `peak` is Monday to Friday. EEX also lists a German Peak Weekend Future, from 08:00 to 20:00 on Saturday and Sunday (1.1.3.2 and 1.1.6.2). Use `block(weekend(2027, 1), 8, 20)`, which is 24 hours. The Spanish peak runs from Monday to Sunday, so use `block(month(2027, 3), 8, 20)`.
+- `peak` is Monday to Friday. EEX also lists a German Peak Weekend Future, from 08:00 to 20:00 on Saturday and Sunday (1.1.3.2 and 1.1.6.2). Its Spanish peak runs from Monday to Sunday. For both, use `mon_sun_peak`.
 - EEX lists no peak future for some countries, such as Belgium, Bulgaria, Greece and the Nordic ones. `peak` still gives you the hours.
 - The library is not a list of contracts. It gives the hours of any days you ask for, such as a German season, whether or not an exchange sells them.
 - The German and British contracts cover the same hours only while both countries change their clocks together, as they have since 1996.

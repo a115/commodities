@@ -10,8 +10,9 @@ to see which of them EEX means.
 
 Not compared, because energy-charts.info doesn't have the prices: Britain, Italy, Japan and the Nordic system price.
 
-It takes about ten minutes, because energy-charts.info limits how fast it answers. It prints what it compared, and fails
-if anything differs. Nothing is saved.
+It takes about five minutes, because energy-charts.info limits how fast it answers. It prints what it compared, but not
+the prices, which are not ours to publish. It fails if anything differs, if it can't read a notice, or if it compared
+nothing for a country that EEX lists. Nothing is saved.
 """
 
 from __future__ import annotations
@@ -25,10 +26,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from decimal import Decimal
+from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from commodities._checks import require_once
 from commodities.power.delivery import EEX_EUROPE, Convention, Delivery, month
 from commodities.power.prices import average_price
 
@@ -90,24 +94,28 @@ def final_prices(name: str) -> list[tuple[str, str, Decimal]]:
     pdf = download(EEX + NOTICES[name])
     page = subprocess.run(["pdftotext", "-layout", "-", "-"], input=pdf, capture_output=True, check=True)  # noqa: S607
     rows = ROW.findall(page.stdout.decode())
+    if missing := AREAS.keys() - {area for area, shape, _ in rows if shape == "Base"}:
+        raise RuntimeError(f"no base price for {sorted(missing)} in EEX's notice for {name}: has its layout changed?")
     return [(area, shape, Decimal(price.replace(",", ""))) for area, shape, price in rows]
 
 
 def auction(area: str, first: dt.date, last: dt.date) -> dict[dt.datetime, Decimal]:
     day = dt.timedelta(days=1)
     answer = json.loads(download(PRICES.format(area, first - day, last + day)), parse_float=Decimal, parse_int=Decimal)
-    pairs = zip(answer["unix_seconds"], answer["price"], strict=True)
+    pairs = list(zip(answer["unix_seconds"], answer["price"], strict=True))
+    require_once((second for second, _ in pairs), f"{area} time")
     return {dt.datetime.fromtimestamp(int(second), dt.UTC): price for second, price in pairs if price is not None}
 
 
 def hours_of(convention: Convention, shape: str, on: tuple[dt.date, ...]) -> Delivery:
     if shape == "Base":
         return convention.base(on)
-    return convention.peak(on) if shape == "Peak" else convention.block(on, 8, 20)
+    return convention.peak(on) if shape == "Peak" else convention.mon_sun_peak(on)
 
 
 def average(delivery: Delivery, prices: dict[dt.datetime, Decimal]) -> Decimal:
-    minutes = 60 if all(start.minute == 0 for start in prices if delivery.start <= start < delivery.end) else 15
+    starts = sorted(start for start in prices if delivery.start <= start < delivery.end)
+    minutes = min(b - a for a, b in pairwise(starts)) // dt.timedelta(minutes=1) if len(starts) > 1 else 60
     return average_price(delivery, prices.items(), minutes=minutes).quantize(CENT)
 
 
@@ -117,7 +125,7 @@ def main() -> int:
     names = sorted(parser.parse_args().months) or list(NOTICES)
     listed = {name: month(*map(int, name.split("-"))) for name in names}
     notices = {name: final_prices(name) for name in names}
-    count = {"base": 0, "peak": 0, "Monday to Sunday peak": 0}
+    count: dict[str, Counter[str]] = {}
     local = {"compared": 0, "would also match on the local clock": 0}
     differ: list[str] = []
     no_price: list[str] = []
@@ -131,7 +139,7 @@ def main() -> int:
                 except ValueError as error:
                     no_price.append(f"{what}: {error}")
                     continue
-                count[{"Base": "base", "Peak": "peak"}.get(shape, "Monday to Sunday peak")] += 1
+                count.setdefault(area, Counter())[shape] += 1
                 if ours != final:
                     differ.append(f"{what}: EEX has {final}, and we get {ours}")
                 if area in OTHER_CLOCKS:
@@ -144,14 +152,17 @@ def main() -> int:
     skipped = sorted({area for rows in notices.values() for area, _, _ in rows} - AREAS.keys())
     results: dict[str, Any] = {
         "months": names,
-        "compared": count,
+        "compared": sum((by_shape for by_shape in count.values()), Counter()),
+        "by country": count,
         "differ": differ,
         "where the local clock is not the German one": local,
         "auction prices missing": no_price,
         "not compared": skipped,
     }
     print(json.dumps(results, indent=1))
-    return 1 if differ else 0
+    if nothing := sorted(AREAS.keys() - count.keys()):
+        print(f"nothing was compared for {nothing}", file=sys.stderr)
+    return 1 if differ or nothing else 0
 
 
 if __name__ == "__main__":

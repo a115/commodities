@@ -30,7 +30,7 @@ from itertools import chain
 from typing import overload
 
 from commodities._checks import require_aware, require_once, require_one_kind
-from commodities._numbers import exact_sum, to_decimal
+from commodities._numbers import exact, exact_sum, to_decimal
 from commodities.power.delivery import Delivery
 
 __all__ = ["average_price", "implied_price"]
@@ -61,7 +61,8 @@ def average_price(
     Raises ValueError if a period has no price, or two; if a price runs into the delivery without starting with one of
     its periods, as quarter hours do when `minutes` is 60; if there are no hours, such as peak at a weekend; or for a
     time that has no timezone, or that the clocks skipped. Also for a price that is NaN, as pandas marks a missing
-    one, or infinite. Raises TypeError for a price that is not a number, or for floats mixed with Decimals.
+    one, or infinite. Raises TypeError for a price that is not a number, as pandas.NA is not, or for floats mixed
+    with Decimals.
 
     >>> from commodities.power.delivery import EEX_EUROPE
     >>> morning = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 10)
@@ -134,7 +135,7 @@ def _rounded(price: Fraction, *, decimals: bool) -> float | Decimal:
 def _value(priced: tuple[Delivery, float | Decimal]) -> Fraction:
     """What 1 MW throughout costs."""
     delivery, price = priced
-    return delivery.hours * Fraction(price)
+    return delivery.hours * Fraction(*exact(price))
 
 
 def _together(parts: Iterable[Delivery]) -> Delivery | None:

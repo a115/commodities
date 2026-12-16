@@ -32,13 +32,13 @@ Each exchange sets its own hours. Public holidays count as ordinary weekdays on 
 | `EEX_EUROPE`, futures on EEX for any European country | 00:00 to 24:00, German time | 08:00 to 20:00, German time |
 | `ICE_BRITAIN`, British futures on ICE | 23:00 the evening before, to 23:00, UK time | 07:00 to 19:00, UK time |
 
-EEX uses German time even where the clocks say something else. A Romanian or Finnish contract starts at 01:00 local time, not at midnight.
+EEX works out the price that each contract settles at in German time, even where the clocks say something else. So a Romanian or Finnish contract starts at 01:00 local time. Its contract specifications say "local time" instead, but [the prices it publishes](https://github.com/a115/commodities/blob/main/CHECKS.md#contract-hours) don't follow them.
 
-There are also `days`, `week`, `quarter`, `summer`, `winter` and `year`. For any other hours, use `block`:
+There are also `days`, `week`, `quarter`, `summer`, `winter` and `year`. In Spain, EEX's peak runs from Monday to Sunday. For any other hours, use `block`:
 
 ```python
-EEX_EUROPE.block(weekend(2027, 1), 8, 20).hours  # 24, the German Peak Weekend Future
-EEX_EUROPE.block(march, 8, 20).hours  # 372, the Spanish peak, which is Monday to Sunday
+EEX_EUROPE.mon_sun_peak(march).hours  # 372, not 276
+EEX_EUROPE.block(weekend(2027, 1), 12, 16).hours  # 8, the solar hours of one weekend
 ```
 
 `split(15)` lists every quarter hour of a contract, and `efa_block` gives the six blocks of the British trading day. The library doesn't know which contracts an exchange lists.

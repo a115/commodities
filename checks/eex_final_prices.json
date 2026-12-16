@@ -4,6 +4,7 @@
  "library": "commodities 0.8.0, before its release",
  "fields": {
   "compared": "how many final prices, by the shape of the future",
+  "by country": "the same, for each country or price zone",
   "differ": "those that are not the same to the cent",
   "where the local clock is not the German one": "Romania, Bulgaria, Greece, Finland and Ireland: how many would also match if the hours followed the local clock",
   "auction prices missing": "not compared, because energy-charts.info did not have every price",
@@ -25,9 +26,114 @@
    "2026-11"
   ],
   "compared": {
-   "base": 351,
-   "peak": 143,
-   "Monday to Sunday peak": 12
+   "Base": 351,
+   "Peak": 143,
+   "Mon-Sun Peak": 12
+  },
+  "by country": {
+   "Austrian": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Belgian": {
+    "Base": 12
+   },
+   "Bulgarian": {
+    "Base": 12
+   },
+   "Croatian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Czech": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Dutch": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "French": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "German": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Greek": {
+    "Base": 11
+   },
+   "Hungarian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Irish SEM": {
+    "Base": 11
+   },
+   "Polish": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Romanian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Serbian": {
+    "Base": 12
+   },
+   "Slovakian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Slovenian": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Spanish": {
+    "Base": 12,
+    "Mon-Sun Peak": 12
+   },
+   "Swiss": {
+    "Base": 11,
+    "Peak": 11
+   },
+   "Nordic DK1": {
+    "Base": 12
+   },
+   "Nordic DK2": {
+    "Base": 12
+   },
+   "Nordic Finland": {
+    "Base": 12
+   },
+   "Nordic NO1": {
+    "Base": 12
+   },
+   "Nordic NO2": {
+    "Base": 12
+   },
+   "Nordic NO3": {
+    "Base": 12
+   },
+   "Nordic NO4": {
+    "Base": 12
+   },
+   "Nordic NO5": {
+    "Base": 12
+   },
+   "Nordic SE1": {
+    "Base": 12
+   },
+   "Nordic SE2": {
+    "Base": 12
+   },
+   "Nordic SE3": {
+    "Base": 12
+   },
+   "Nordic SE4": {
+    "Base": 12
+   }
   },
   "differ": [],
   "where the local clock is not the German one": {

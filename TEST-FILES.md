@@ -23,7 +23,7 @@ How many hours a power contract covers. `delivery` has the answers, and `deliver
 | Field | What it is |
 |---|---|
 | `contract` | `EEX Europe` and `EEX Germany`, which are the same: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time |
-| `shape` | `base`; `peak`, Monday to Friday; `offpeak`, which is base without peak; `block` with its first and last hour by the local clock; or `efa_block` with its number |
+| `shape` | `base`; `peak`, Monday to Friday; `mon_sun_peak`, the same hours every day; `offpeak`, which is base without peak; `block` with its first and last hour by the local clock; or `efa_block` with its number |
 | `days` | `month`, `quarter`, `week` or `weekend`, with the year and the number; `summer`, `winter` or `year`, with the year; `days` or `weekdays`, from one date to another; or `list`, with each date. Weeks are numbered by ISO 8601. Summer starts in April, winter in October |
 | `hours`, `mw`, `mwh` | The hours, and the energy at that rate |
 | `start`, `end` | When delivery starts and ends |

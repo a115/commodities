@@ -5,31 +5,32 @@ contract, not to the country, so each set here is named after its exchange:
 
 - `EEX_EUROPE`: base is 00:00 to 24:00 every day, and peak is 08:00 to 20:00 from Monday to Friday. Both are in German
   time, whichever European country the future is for. `EEX_GERMANY` is another name for it.
-  Source: EEX Contract Specifications 0106a, 20 November 2026, 1.1.3, 1.1.7 and 2.2.1.2.
+  Source: EEX Benchmark Statements 20a, 2 September 2026, section 3, which says how the final prices are worked out.
+  https://www.eex.com/fileadmin/EEX/Downloads/Trading/Benchmark/20260902_Benchmark_Statements_020a.pdf
+  And EEX Contract Specifications 0106a, 20 November 2026, 1.1.3, 1.1.7 and 2.2.1.2.
   https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf
-  And Description of EPEX SPOT Market Indices 0001A, July 2026, 1.1.4, for the clock.
-  https://www.epexspot.com/sites/default/files/download_center_files/EPEX%20SPOT%20Indices%202019-05_final.pdf
 - `ICE_BRITAIN`: base is 23:00 the evening before to 23:00 every day, and peak is 07:00 to 19:00 from Monday to Friday,
   in UK time. These are the UK Base and Peak Electricity Futures (Gregorian), whose months are calendar months.
   Source: ICE Futures Europe, Contract Rules, Section W, "Delivery Day" and "Month Contract".
   https://www.ice.com/publicdocs/contractregs/33_SECTION_W.pdf
 
-EEX's rule says "local time", which would start a Romanian or a Finnish day an hour earlier. But its futures settle on
-the average of the day-ahead auction, whose day runs from midnight to midnight in German time, and the prices it
-publishes for Romania, Bulgaria, Greece, Finland and Ireland come out only that way. `CHECKS.md` has the comparison.
+EEX's two documents differ. The Contract Specifications say "local time", which would start a Romanian or a Finnish day
+an hour earlier. The Benchmark Statements say Central European time for every country in Europe. Its power futures are
+settled in cash, at the price that the second one describes, so that is the one used here. `CHECKS.md` compares both
+with the prices EEX published.
 
 Public holidays make no difference: both exchanges say Monday to Friday. Other contracts in the same country can differ.
 
 This works out hours. It is not a list of what an exchange sells: it will give you a German winter, for example, and EEX
-lists no such future. `peak` always means Monday to Friday. EEX also sells a German peak weekend, and the Spanish peak
-is every day of the week. Those are blocks:
+lists no such future. `peak` always means Monday to Friday. EEX's Spanish peak is every day of the week, and it also
+sells a German peak weekend. For those, use `mon_sun_peak`:
 
->>> EEX_EUROPE.peak(weekend(2027, 1)).hours
-0
->>> EEX_EUROPE.block(weekend(2027, 1), 8, 20).hours  # the German Peak Weekend Future
-24
->>> EEX_EUROPE.block(month(2027, 3), 8, 20).hours  # the Spanish Mon-Sun Peak Future
+>>> EEX_EUROPE.peak(month(2027, 3)).hours
+276
+>>> EEX_EUROPE.mon_sun_peak(month(2027, 3)).hours  # the Spanish Mon-Sun Peak Future
 372
+>>> EEX_EUROPE.mon_sun_peak(weekend(2027, 1)).hours  # the German Peak Weekend Future
+24
 
 Both countries have changed their clocks at the same moment since 1996. While they do, midnight in Berlin is 23:00 in
 London, so these two cover exactly the same hours. The British settlement day, in `commodities.power.gb`, is another
@@ -236,11 +237,18 @@ class Convention:
     def peak(self, on: Iterable[dt.date]) -> Delivery:
         """The weekday peak: the peak hours of every Monday to Friday in these days, public holidays included.
 
-        Saturdays and Sundays have none. For a contract for peak hours at the weekend, use `block`.
+        Saturdays and Sundays have none. EEX's Spanish peak does have them: use `mon_sun_peak`.
 
         Raises ValueError for a day given twice. Raises TypeError for anything that is not a date.
         """
-        return self.block((day for day in _checked(on) if day.weekday() < 5), *self.peak_hours)  # noqa: PLR2004
+        return self.mon_sun_peak(day for day in _checked(on) if day.weekday() < 5)  # noqa: PLR2004
+
+    def mon_sun_peak(self, on: Iterable[dt.date]) -> Delivery:
+        """The peak hours of every one of these days, Saturdays and Sundays included.
+
+        Raises ValueError for a day given twice. Raises TypeError for anything that is not a date.
+        """
+        return self.block(on, *self.peak_hours)
 
     def offpeak(self, on: Iterable[dt.date]) -> Delivery:
         """What is left of base without peak: nights and weekends.

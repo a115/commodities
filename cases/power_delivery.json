@@ -52,7 +52,8 @@
 
   {"why": "EEX's Romanian day starts at midnight in Berlin, which is 01:00 in Bucharest", "contract": "EEX Europe", "shape": ["base"], "days": ["month", 2027, 1], "hours": 744, "mw": "10", "mwh": "7440", "start": "2026-12-31T23:00:00Z", "end": "2027-01-31T23:00:00Z"},
   {"why": "a Romanian peak hour starts at 08:00 in Berlin, which is 09:00 in Bucharest", "contract": "EEX Europe", "shape": ["peak"], "days": ["days", "2027-01-04", "2027-01-04"], "hours": 12, "start": "2027-01-04T07:00:00Z", "end": "2027-01-04T19:00:00Z"},
-  {"why": "the Spanish peak is Monday to Sunday: 31 days of 12 hours, not 23", "contract": "EEX Europe", "shape": ["block", 8, 20], "days": ["month", 2027, 3], "hours": 372, "mw": "10", "mwh": "3720", "start": "2027-03-01T07:00:00Z", "end": "2027-03-31T18:00:00Z"}
+  {"why": "the Spanish peak is Monday to Sunday: 31 days of 12 hours, not 23", "contract": "EEX Europe", "shape": ["mon_sun_peak"], "days": ["month", 2027, 3], "hours": 372, "mw": "10", "mwh": "3720", "start": "2027-03-01T07:00:00Z", "end": "2027-03-31T18:00:00Z"},
+  {"why": "a Saturday and a Sunday have 12 hours each in the peak from Monday to Sunday", "contract": "ICE Britain", "shape": ["mon_sun_peak"], "days": ["weekend", 2027, 1], "hours": 24, "start": "2027-01-09T07:00:00Z", "end": "2027-01-10T19:00:00Z"}
  ],
  "overlap": [
   {"why": "the year's peak, in March: 23 weekdays of 12 hours", "one": {"contract": "EEX Europe", "shape": ["peak"], "days": ["year", 2027]}, "other": {"contract": "EEX Europe", "shape": ["base"], "days": ["month", 2027, 3]}, "hours": 276, "start": "2027-03-01T07:00:00Z", "end": "2027-03-31T18:00:00Z"},
