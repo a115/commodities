@@ -1,5 +1,14 @@
 # Changes
 
+## 0.8.0, not released yet
+
+Faster, with the same answers:
+
+- `accepted_volumes` takes less than half the time when a unit has several instructions, and a third less when it has one.
+- `average_price` takes about two thirds of the time, and finding the settlement period of each time in a long list takes about half.
+
+`tools/time_it.py` times them on your own computer.
+
 ## 0.7.1, 16 December 2026
 
 Two fixes. Neither changes a payment by as much as a penny.

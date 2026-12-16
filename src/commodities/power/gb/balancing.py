@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 from itertools import combinations, pairwise
+from math import lcm
 
 from commodities._checks import require_above_zero, require_aware, require_decimal, require_int, require_once
 from commodities._numbers import ZERO, to_decimal
@@ -207,6 +208,8 @@ def _in_order(ramps: Iterable[Ramp], name: str) -> tuple[Ramp, ...]:
 
 # A straight line over a stretch of time: its level at the start and at the end.
 _Line = tuple[Fraction, Fraction]
+# The same, in whole numbers of some small part of a MW. Python works with those many times faster than with fractions.
+_Whole = tuple[int, int]
 
 
 def _line(ramps: Sequence[Ramp], start: dt.datetime, end: dt.datetime) -> _Line | None:
@@ -224,13 +227,18 @@ def _share(part: dt.timedelta, whole: dt.timedelta) -> Fraction:
     return Fraction(part // tick, whole // tick)
 
 
-def _crossings(lines: Iterable[_Line]) -> list[Fraction]:
+def _whole(level: Fraction, units: int) -> int:
+    """A level in units so small that it is a whole number of them. `units` is how many make a MW."""
+    return level.numerator * (units // level.denominator)
+
+
+def _crossings(lines: Iterable[_Whole]) -> list[Fraction]:
     """Where any two of the lines cross, as shares of the stretch, with its two ends."""
     cuts = {Fraction(0), Fraction(1)}
     for one, two in combinations(set(lines), 2):
         before, after = one[0] - two[0], one[1] - two[1]
         if before * after < 0:
-            cuts.add(before / (before - after))
+            cuts.add(Fraction(before, before - after))
     return sorted(cuts)
 
 
@@ -249,13 +257,16 @@ def _side(pairs: Iterable[BidOffer], side: int) -> list[tuple[int, Fraction]]:
 
 
 def _slices(
-    plan: Fraction, sides: Iterable[tuple[int, list[tuple[int, Fraction]]]], levels: Sequence[Fraction]
-) -> list[tuple[int, Fraction, Fraction]]:
-    """Each pair's slice of MW at one moment: its number, bottom and top (3.4A, 3.4B and 3.5)."""
+    plan: int, sides: Iterable[tuple[int, list[tuple[int, int]]]], levels: Sequence[int], parts: int
+) -> list[tuple[int, int, int]]:
+    """Each pair's slice of MW at one moment: its number, bottom and top (3.4A, 3.4B and 3.5).
+
+    The plan and the levels count in units `parts` times smaller than the pairs' reaches do.
+    """
     slices = []
     for side, reaches in sides:
         near = plan
-        tops = [(number, plan + reach) for number, reach in reaches]
+        tops = [(number, plan + reach * parts) for number, reach in reaches]
         far = max([*levels, tops[-1][1] if tops else plan], key=lambda level: level * side)
         if tops and plan * side >= 0:
             tops[-1] = (tops[-1][0], far)  # the last pair stretches to cover every instruction
@@ -276,6 +287,7 @@ def _moves(
         times.update(time for time in (ramp.start, ramp.end) if period.start < time < period.end)
 
     sides = [(side, _side(pairs, side)) for side in (1, -1)]
+    reaches = [reach for _, side in sides for _, reach in side]
     for start, end in pairwise(sorted(times)):
         planned = _line(plan, start, end)
         assert planned is not None  # noqa: S101 (the plan covers the whole period, so this can't happen)
@@ -283,16 +295,22 @@ def _moves(
         path = [planned]
         for acceptance in issued:
             path.append(_line(acceptance.ramps, start, end) or path[-1])
-        edges = [(planned[0] + reach, planned[1] + reach) for _, reaches in sides for _, reach in reaches]
+        edges = [(planned[0] + reach, planned[1] + reach) for reach in reaches]
+        units = lcm(*(level.denominator for line in (*path, *edges) for level in line))
+        lines = [(_whole(first, units), _whole(last, units)) for first, last in (*path, *edges)]
+        near = [(side, [(number, _whole(reach, units)) for number, reach in far]) for side, far in sides]
         # Between two cuts no line crosses another, so every slice is straight and its middle is its average.
-        for a, b in pairwise(_crossings([*path, *edges, (Fraction(0), Fraction(0))])):
-            levels = [first + (last - first) * (a + b) / 2 for first, last in path]
-            hours = (b - a) * _share(end - start, dt.timedelta(hours=1))
-            for number, bottom, top in _slices(levels[0], sides, levels):
-                for acceptance, (before, after) in zip(issued, pairwise(levels), strict=True):
-                    moved = (min(max(after, bottom), top) - min(max(before, bottom), top)) * hours
+        for a, b in pairwise(_crossings([*lines, (0, 0)])):
+            # Smaller units again, so that the levels at the middle are whole numbers too.
+            over, parts = ((a + b) / 2).as_integer_ratio()
+            levels = [first * parts + (last - first) * over for first, last in lines[: len(path)]]
+            mwh = (b - a) * _share(end - start, dt.timedelta(hours=1)) / (units * parts)
+            slices = _slices(levels[0], near, levels, parts)
+            for acceptance, (before, after) in zip(issued, pairwise(levels), strict=True):
+                for number, bottom, top in slices:
+                    moved = min(max(after, bottom), top) - min(max(before, bottom), top)
                     if moved:
-                        yield acceptance.number, number, moved
+                        yield acceptance.number, number, moved * mwh
 
 
 def accepted_volumes(

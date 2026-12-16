@@ -20,6 +20,8 @@ def require_aware(value: dt.datetime, name: str) -> dt.datetime:
     """The instant in UTC. Refuses a time with no timezone, and a local time the clocks skipped."""
     if not isinstance(value, dt.datetime):
         raise TypeError(f"{name} must be a datetime.datetime, not {type(value).__name__}")
+    if value.tzinfo is dt.UTC:  # already what is wanted, and most long lists of times are
+        return value
     if value.utcoffset() is None:
         raise ValueError(f"{name} has no timezone; attach one, such as datetime.UTC or ZoneInfo('Europe/London')")
     utc = value.astimezone(dt.UTC)

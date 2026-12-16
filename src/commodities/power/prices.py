@@ -26,7 +26,7 @@ from fractions import Fraction
 from itertools import chain
 
 from commodities._checks import require_aware, require_decimal, require_once
-from commodities._numbers import to_decimal
+from commodities._numbers import exact_sum, to_decimal
 from commodities.power.delivery import Delivery
 
 __all__ = ["average_price", "implied_price"]
@@ -70,7 +70,7 @@ def average_price(delivery: Delivery, prices: Iterable[tuple[dt.datetime, Decima
     if len(inside) > len(periods):
         astray = min(inside.keys() - set(periods))
         raise ValueError(f"the price at {astray} must start with a period of {minutes} minutes")
-    return to_decimal(sum(map(Fraction, inside.values()), Fraction(0)) / len(periods))
+    return to_decimal(exact_sum(inside.values()) / len(periods))
 
 
 def implied_price(target: Delivery, known: Iterable[tuple[Delivery, Decimal]]) -> Decimal:

@@ -78,7 +78,7 @@ MISTAKES = {
     "a missing price is zero": [(MISSING, "if missing := []:")],
     "a price of zero is missing": [(INSIDE, INSIDE.replace("if ", "if price and "))],
     "prices below zero count as zero": [
-        ("map(Fraction, inside.values())", "(max(Fraction(p), 0) for p in inside.values())")
+        ("exact_sum(inside.values())", "exact_sum(max(p, Decimal(0)) for p in inside.values())")
     ],
     "the last of two prices wins": [("require_once((start for start, _ in given),", "require_once((),")],
     "a price part of the way through is averaged too": [("if len(inside) > len(periods):", "if len(inside) < 0:")],

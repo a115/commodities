@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import cache
 from typing import overload
 from zoneinfo import ZoneInfo
 
@@ -28,6 +29,7 @@ TIMEZONE = ZoneInfo("Europe/London")
 PERIOD_LENGTH = dt.timedelta(minutes=30)
 
 
+@cache  # a long list of periods asks for the same few days again and again
 def _midnight(day: dt.date) -> dt.datetime:
     return clock_time(day, 0, TIMEZONE)
 
