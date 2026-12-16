@@ -1,0 +1,158 @@
+"""Compare our base and peak hours with EEX's final prices. Needs the network and pdftotext, so it is not a test.
+
+    uv run python tools/check_eex_prices.py             # every month in NOTICES
+    uv run python tools/check_eex_prices.py 2026-03     # only these
+
+When a month is over, EEX publishes the price at which each of its power futures settles: the average of the day-ahead
+auction over the contract's hours. We average the same auction over our hours, from energy-charts.info, and the two must
+agree to the cent. Where a country's own clock is not the German one, we also average over the hours of the local clock,
+to see which of them EEX means.
+
+Not compared, because energy-charts.info doesn't have the prices: Britain, Italy, Japan and the Nordic system price.
+
+It takes about ten minutes, because energy-charts.info limits how fast it answers. It prints what it compared, and fails
+if anything differs. Nothing is saved.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from decimal import Decimal
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from commodities.power.delivery import EEX_EUROPE, Convention, Delivery, month
+from commodities.power.prices import average_price
+
+EEX = "https://www.eex.com/fileadmin/Global/News/EEX/EEX_Customer_Information/"
+NAME = "_Customer_Information_-_FSP_Financial_Power_Futures_"
+NOTICES = {
+    "2025-12": f"2025/20251230{NAME}December_2025.pdf",
+    "2026-01": f"2026/20260130{NAME}January_2026.pdf",
+    "2026-02": f"2026/20260227{NAME}February_2026.pdf",
+    "2026-03": f"2026/20260330{NAME}March_2026.pdf",
+    "2026-04": f"2026/20260429{NAME}April_2026.pdf",
+    "2026-05": f"2026/20260601{NAME}May_2026.pdf",
+    "2026-06": f"2026/20260629{NAME}Jun_2026.pdf",
+    "2026-07": f"2026/20260730{NAME}Jul_2026.pdf",
+    "2026-08": f"2026/20260831{NAME}Aug_2026.pdf",
+    "2026-09": f"2026/20260929{NAME}Sep_2026.pdf",
+    "2026-10": f"2026/20261102{NAME}Oct_2026.pdf",
+    "2026-11": f"2026/20261130{NAME}November_2026.pdf",
+}
+PRICES = "https://api.energy-charts.info/price?bzn={}&start={}&end={}"
+# What EEX calls the future, and what energy-charts.info calls the area.
+AREAS = {
+    "Austrian": "AT", "Belgian": "BE", "Bulgarian": "BG", "Croatian": "HR", "Czech": "CZ", "Dutch": "NL",
+    "French": "FR", "German": "DE-LU", "Greek": "GR", "Hungarian": "HU", "Irish SEM": "IE(SEM)", "Polish": "PL",
+    "Romanian": "RO", "Serbian": "RS", "Slovakian": "SK", "Slovenian": "SI", "Spanish": "ES", "Swiss": "CH",
+    "Nordic DK1": "DK1", "Nordic DK2": "DK2", "Nordic Finland": "FI", "Nordic NO1": "NO1", "Nordic NO2": "NO2",
+    "Nordic NO3": "NO3", "Nordic NO4": "NO4", "Nordic NO5": "NO5", "Nordic SE1": "SE1", "Nordic SE2": "SE2",
+    "Nordic SE3": "SE3", "Nordic SE4": "SE4",
+}  # fmt: skip
+OTHER_CLOCKS = {
+    "Bulgarian": "Europe/Sofia",
+    "Greek": "Europe/Athens",
+    "Irish SEM": "Europe/Dublin",
+    "Nordic Finland": "Europe/Helsinki",
+    "Romanian": "Europe/Bucharest",
+}
+ROW = re.compile(
+    r"^\s*(\S.*?) (Base|Peak|Mon-Sun Peak)\s+\w{4}\s+\w{3} (?:20)?\d\d\s+EUR\s+(-?[\d,]*\.\d\d)\s*$", re.MULTILINE
+)
+CENT = Decimal("0.01")
+
+
+def download(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "commodities-check"})
+    for _ in range(40):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                body: bytes = response.read()
+                return body
+        except urllib.error.HTTPError as error:
+            if error.code != 429:  # noqa: PLR2004 (too many requests)
+                raise
+            time.sleep(15)
+    raise RuntimeError(f"{url} is still refusing us for asking too often")
+
+
+def final_prices(name: str) -> list[tuple[str, str, Decimal]]:
+    """Each future in EEX's notice for a month: the country, the shape and the price."""
+    pdf = download(EEX + NOTICES[name])
+    page = subprocess.run(["pdftotext", "-layout", "-", "-"], input=pdf, capture_output=True, check=True)  # noqa: S607
+    rows = ROW.findall(page.stdout.decode())
+    return [(area, shape, Decimal(price.replace(",", ""))) for area, shape, price in rows]
+
+
+def auction(area: str, first: dt.date, last: dt.date) -> dict[dt.datetime, Decimal]:
+    day = dt.timedelta(days=1)
+    answer = json.loads(download(PRICES.format(area, first - day, last + day)), parse_float=Decimal, parse_int=Decimal)
+    pairs = zip(answer["unix_seconds"], answer["price"], strict=True)
+    return {dt.datetime.fromtimestamp(int(second), dt.UTC): price for second, price in pairs if price is not None}
+
+
+def hours_of(convention: Convention, shape: str, on: tuple[dt.date, ...]) -> Delivery:
+    if shape == "Base":
+        return convention.base(on)
+    return convention.peak(on) if shape == "Peak" else convention.block(on, 8, 20)
+
+
+def average(delivery: Delivery, prices: dict[dt.datetime, Decimal]) -> Decimal:
+    minutes = 60 if all(start.minute == 0 for start in prices if delivery.start <= start < delivery.end) else 15
+    return average_price(delivery, prices.items(), minutes=minutes).quantize(CENT)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Compare our base and peak hours with EEX's final prices.")
+    parser.add_argument("months", nargs="*", help="such as 2026-03")
+    names = sorted(parser.parse_args().months) or list(NOTICES)
+    listed = {name: month(*map(int, name.split("-"))) for name in names}
+    notices = {name: final_prices(name) for name in names}
+    count = {"base": 0, "peak": 0, "Monday to Sunday peak": 0}
+    local = {"compared": 0, "would also match on the local clock": 0}
+    differ: list[str] = []
+    no_price: list[str] = []
+    for area, code in AREAS.items():
+        prices = auction(code, listed[names[0]][0], listed[names[-1]][-1])
+        for name, on in listed.items():
+            for _, shape, final in (row for row in notices[name] if row[0] == area):
+                what = f"{name} {area} {shape}"
+                try:
+                    ours = average(hours_of(EEX_EUROPE, shape, on), prices)
+                except ValueError as error:
+                    no_price.append(f"{what}: {error}")
+                    continue
+                count[{"Base": "base", "Peak": "peak"}.get(shape, "Monday to Sunday peak")] += 1
+                if ours != final:
+                    differ.append(f"{what}: EEX has {final}, and we get {ours}")
+                if area in OTHER_CLOCKS:
+                    clock = Convention(
+                        "local", ZoneInfo(OTHER_CLOCKS[area]), EEX_EUROPE.day_starts, EEX_EUROPE.peak_hours
+                    )
+                    local["compared"] += 1
+                    local["would also match on the local clock"] += average(hours_of(clock, shape, on), prices) == final
+        print(f"{area}: done", file=sys.stderr)
+    skipped = sorted({area for rows in notices.values() for area, _, _ in rows} - AREAS.keys())
+    results: dict[str, Any] = {
+        "months": names,
+        "compared": count,
+        "differ": differ,
+        "where the local clock is not the German one": local,
+        "auction prices missing": no_price,
+        "not compared": skipped,
+    }
+    print(json.dumps(results, indent=1))
+    return 1 if differ else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,7 +1,7 @@
 [project]
 name = "commodities"
 version = "0.7.1"
-description = "Energy trading calculations, checked against the official rules: power contract hours and average prices in Germany and Great Britain, British gas days, settlement periods and balancing payments. With test files for any system."
+description = "Energy trading calculations, checked against the official rules: power contract hours and average prices in Europe, British gas days, settlement periods and balancing payments. With test files for any system."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -25,6 +25,7 @@ Repository = "https://github.com/a115/commodities"
 dev = [
     "hypothesis>=6.173.2",
     "mypy",
+    "pandas>=3.1.2",
     "pytest",
     "pytest-cov>=7.1.0",
     "ruff",
@@ -95,5 +96,5 @@ enable_error_code = ["ignore-without-code", "truthy-bool", "possibly-undefined"]
 files = ["src", "tests", "tools"]
 
 [[tool.mypy.overrides]]
-module = "tzdata"
+module = ["pandas", "tzdata"]
 ignore_missing_imports = true

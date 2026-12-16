@@ -9,60 +9,69 @@ pip install commodities
 - **If you write software**, use the library instead of working these rules out yourself.
 - **If you already have a system**, check it against [our test files](#test-your-own-system). They work with any language.
 
-It covers power contracts in Germany and Great Britain, and British gas and electricity settlement. It needs Python 3.11 or later.
+It covers power contracts across Europe, and British gas and electricity settlement. It needs Python 3.11 or later.
 
 ## How many hours are in a power contract?
 
 March 2027 has 743 hours, not 744, because the clocks go forward:
 
 ```python
-from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, month, weekend
+from commodities.power.delivery import EEX_EUROPE, ICE_BRITAIN, month, week, weekend
 
 march = month(2027, 3)
-EEX_GERMANY.base(march).hours  # 743
-EEX_GERMANY.peak(march).hours  # 276, which is 23 weekdays of 12 hours
-EEX_GERMANY.offpeak(march).hours  # 467, the nights and weekends
-EEX_GERMANY.base(march).mwh(10)  # 7430, for 10 MW
+EEX_EUROPE.base(march).hours  # 743
+EEX_EUROPE.peak(march).hours  # 276, which is 23 weekdays of 12 hours
+EEX_EUROPE.offpeak(march).hours  # 467, the nights and weekends
+EEX_EUROPE.base(march).mwh(10)  # 7430, for 10 MW
 ```
 
-Each exchange sets its own hours. Public holidays count as ordinary weekdays in both:
+Each exchange sets its own hours. Public holidays count as ordinary weekdays on both:
 
 | | Base | Peak, Monday to Friday |
 |---|---|---|
-| `EEX_GERMANY`, German futures on EEX | 00:00 to 24:00 | 08:00 to 20:00 |
-| `ICE_BRITAIN`, British futures on ICE | 23:00 the evening before, to 23:00 | 07:00 to 19:00 |
+| `EEX_EUROPE`, futures on EEX for any European country | 00:00 to 24:00, German time | 08:00 to 20:00, German time |
+| `ICE_BRITAIN`, British futures on ICE | 23:00 the evening before, to 23:00, UK time | 07:00 to 19:00, UK time |
+
+EEX uses German time even where the clocks say something else. A Romanian or Finnish contract starts at 01:00 local time, not at midnight.
 
 There are also `days`, `week`, `quarter`, `summer`, `winter` and `year`. For any other hours, use `block`:
 
 ```python
-EEX_GERMANY.block(weekend(2027, 1), 8, 20).hours  # 24, EEX's Peak Weekend Future
+EEX_EUROPE.block(weekend(2027, 1), 8, 20).hours  # 24, the German Peak Weekend Future
+EEX_EUROPE.block(march, 8, 20).hours  # 372, the Spanish peak, which is Monday to Sunday
 ```
 
 `split(15)` lists every quarter hour of a contract, and `efa_block` gives the six blocks of the British trading day. The library doesn't know which contracts an exchange lists.
+
+How much of one contract is inside another? Week 13 of 2027 starts in March and ends in April:
+
+```python
+EEX_EUROPE.base(week(2027, 13)).overlap(EEX_EUROPE.base(march)).hours  # 72, of the week's 168
+```
 
 ## What is the average price of a contract?
 
 Give it your hourly, half-hourly or quarter-hourly prices. Here every hour is £60, apart from £90 between 16:00 and 19:00:
 
 ```python
-from decimal import Decimal
-
 from commodities.power.prices import average_price, implied_price
 
 monday = [march[0]]
-prices = {hour.start: Decimal(60) for hour in ICE_BRITAIN.base(monday).split(60)}
-prices |= {hour.start: Decimal(90) for hour in ICE_BRITAIN.block(monday, 16, 19).split(60)}
+prices = {hour.start: 60 for hour in ICE_BRITAIN.base(monday).split(60)}
+prices |= {hour.start: 90 for hour in ICE_BRITAIN.block(monday, 16, 19).split(60)}
 
-average_price(ICE_BRITAIN.base(monday), prices.items(), minutes=60)  # Decimal('63.75')
-average_price(ICE_BRITAIN.peak(monday), prices.items(), minutes=60)  # Decimal('67.5')
+average_price(ICE_BRITAIN.base(monday), prices.items(), minutes=60)  # 63.75
+average_price(ICE_BRITAIN.peak(monday), prices.items(), minutes=60)  # 67.5
 ```
+
+A pandas column works the same way, if its index has a timezone: pass `column.items()`. If an hour is missing or NaN, you get an error, not a wrong average. Prices can also be `Decimal`, and then so is the answer.
 
 You can also work out one price from others. If base for March is £80 and peak is £95, what is off-peak?
 
 ```python
 base, peak, offpeak = ICE_BRITAIN.base(march), ICE_BRITAIN.peak(march), ICE_BRITAIN.offpeak(march)
 
-round(implied_price(offpeak, [(base, Decimal(80)), (peak, Decimal(95))]), 2)  # Decimal('71.13')
+round(implied_price(offpeak, [(base, 80), (peak, 95)]), 2)  # 71.13
 ```
 
 The same function gives a quarter from its three months, or March from the quarter, January and February. The answer is arithmetic, not a market price: a quoted quarter can differ from the average of its months.
@@ -114,7 +123,7 @@ If a value could mean two things, or something is missing, you get an error inst
 - a time with no timezone, or one that the clocks skipped;
 - period 47 on a day that has 46;
 - an hour with no price, or with two;
-- a `float` where the answer is money, because floats can't hold pence exactly.
+- a `float` in a balancing payment, because floats can't hold pence exactly.
 
 Times come back in UTC. Nothing is rounded to the penny, because how to round is up to your contract.
 
@@ -126,13 +135,14 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 |---|---|---|
 | Hours in German contracts | 42,148 quarter hours of the day-ahead auction | All match |
 | British trading days and EFA blocks | 11,490 blocks in which the grid operator bought frequency response | All match |
+| Hours in EEX contracts, in 30 countries and zones | 506 final prices published by EEX, base and peak | All match to the cent |
 | Average prices | 3,004 daily, monthly and yearly averages from Germany's regulator | All match to the cent |
 | Settlement periods | 9,359 periods published by Elexon, which runs British electricity settlement | All match |
 | Accepted offers and bids | Elexon's volumes for 170,609 half hours of individual units | All match to within 0.001 MWh |
 | System prices since November 2024 | Every step of Elexon's calculation for 5,040 half hours | 5,015 match at every step, and all but one match on price |
 | Balancing payments to batteries | Elexon's results for over a million half hours | All match, allowing for rounding in its files |
 
-We haven't compared peak and off-peak hours, gas days or therms with published data. Those rest on examples worked out by hand from the official rules. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the differences and how to repeat the checks.
+We haven't compared off-peak hours, gas days or therms with published data. Those rest on examples worked out by hand from the official rules. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the differences and how to repeat the checks.
 
 The library is not certified or endorsed by Elexon, EEX, ICE or NESO.
 

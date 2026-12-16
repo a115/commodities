@@ -18,11 +18,11 @@ An end is never part of the period: the next one starts there.
 
 ## cases/power_delivery.json
 
-How many hours a power contract covers. `delivery` has the answers, and `delivery_refused` has input that must give an error.
+How many hours a power contract covers. `delivery` has the answers, and `delivery_refused` has input that must give an error. `overlap` has two contracts, `one` and `other`, and the hours that are in both.
 
 | Field | What it is |
 |---|---|
-| `contract` | `EEX Germany`: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time |
+| `contract` | `EEX Europe` and `EEX Germany`, which are the same: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time |
 | `shape` | `base`; `peak`, Monday to Friday; `offpeak`, which is base without peak; `block` with its first and last hour by the local clock; or `efa_block` with its number |
 | `days` | `month`, `quarter`, `week` or `weekend`, with the year and the number; `summer`, `winter` or `year`, with the year; `days` or `weekdays`, from one date to another; or `list`, with each date. Weeks are numbered by ISO 8601. Summer starts in April, winter in October |
 | `hours`, `mw`, `mwh` | The hours, and the energy at that rate |

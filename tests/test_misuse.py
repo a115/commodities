@@ -114,7 +114,7 @@ def test_the_first_value_that_is_too_big_or_too_small() -> None:
         Convention("mine", TIMEZONE, day_starts=11, peak_hours=(13, 20))
 
 
-def test_an_implied_price_needs_decimals() -> None:
-    for wrong in WRONG[Decimal]:
-        with pytest.raises(TypeError, match="price must be a Decimal"):
-            implied_price(HOUR, [(HOUR, wrong)])
+def test_an_implied_price_needs_numbers() -> None:
+    for wrong in ("80", True, None):
+        with pytest.raises(TypeError, match="price must be a number"):
+            implied_price(HOUR, [(HOUR, wrong)])  # type: ignore[list-item]

@@ -2,6 +2,13 @@
 
 ## 0.8.0, not released yet
 
+Power contracts across Europe, and prices straight from pandas:
+
+- `EEX_EUROPE` has the hours of EEX's power futures for any European country. They all follow the German clock, so a Romanian or Finnish contract starts at 01:00 local time. EEX's rulebook says "local time", but its own final prices match only this way. `EEX_GERMANY` still works, and is the same thing.
+- `average_price` and `implied_price` now take floats as well as `Decimal`, so you can pass a pandas column with `column.items()`. Floats give a float. A NaN is refused.
+- `overlap` gives the hours that two contracts share, such as the part of a week that falls in March.
+- A correction: `CHECKS.md` said that EEX's British contracts start at midnight, as its rulebook does. They start at 23:00, like ICE's. No answer was wrong, because those contracts were not covered.
+
 Faster, with the same answers:
 
 - `accepted_volumes` takes less than half the time when a unit has several instructions, and a third less when it has one.

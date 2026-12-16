@@ -3,23 +3,33 @@
 A contract is for a shape, such as base or peak, over some days, such as a month. The hours belong to the exchange's
 contract, not to the country, so each set here is named after its exchange:
 
-- `EEX_GERMANY`: base is 00:00 to 24:00 every day, and peak is 08:00 to 20:00 from Monday to Friday, in German time.
-  Source: EEX Contract Specifications 0106a, 20 November 2026, 1.1.3 and 1.1.7.
+- `EEX_EUROPE`: base is 00:00 to 24:00 every day, and peak is 08:00 to 20:00 from Monday to Friday. Both are in German
+  time, whichever European country the future is for. `EEX_GERMANY` is another name for it.
+  Source: EEX Contract Specifications 0106a, 20 November 2026, 1.1.3, 1.1.7 and 2.2.1.2.
   https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf
+  And Description of EPEX SPOT Market Indices 0001A, July 2026, 1.1.4, for the clock.
+  https://www.epexspot.com/sites/default/files/download_center_files/EPEX%20SPOT%20Indices%202019-05_final.pdf
 - `ICE_BRITAIN`: base is 23:00 the evening before to 23:00 every day, and peak is 07:00 to 19:00 from Monday to Friday,
   in UK time. These are the UK Base and Peak Electricity Futures (Gregorian), whose months are calendar months.
   Source: ICE Futures Europe, Contract Rules, Section W, "Delivery Day" and "Month Contract".
   https://www.ice.com/publicdocs/contractregs/33_SECTION_W.pdf
 
+EEX's rule says "local time", which would start a Romanian or a Finnish day an hour earlier. But its futures settle on
+the average of the day-ahead auction, whose day runs from midnight to midnight in German time, and the prices it
+publishes for Romania, Bulgaria, Greece, Finland and Ireland come out only that way. `CHECKS.md` has the comparison.
+
 Public holidays make no difference: both exchanges say Monday to Friday. Other contracts in the same country can differ.
 
 This works out hours. It is not a list of what an exchange sells: it will give you a German winter, for example, and EEX
-lists no such future. `peak` always means Monday to Friday. EEX also sells a German peak weekend, which is a block:
+lists no such future. `peak` always means Monday to Friday. EEX also sells a German peak weekend, and the Spanish peak
+is every day of the week. Those are blocks:
 
->>> EEX_GERMANY.peak(weekend(2027, 1)).hours
+>>> EEX_EUROPE.peak(weekend(2027, 1)).hours
 0
->>> EEX_GERMANY.block(weekend(2027, 1), 8, 20).hours  # the Peak Weekend Future
+>>> EEX_EUROPE.block(weekend(2027, 1), 8, 20).hours  # the German Peak Weekend Future
 24
+>>> EEX_EUROPE.block(month(2027, 3), 8, 20).hours  # the Spanish Mon-Sun Peak Future
+372
 
 Both countries have changed their clocks at the same moment since 1996. While they do, midnight in Berlin is 23:00 in
 London, so these two cover exactly the same hours. The British settlement day, in `commodities.power.gb`, is another
@@ -28,9 +38,9 @@ thing: it starts at midnight, so a British contract starts in the day before.
 The days are plain dates. `month`, `quarter` and the others list them, and you can pass dates of your own.
 
 >>> march = month(2027, 3)
->>> EEX_GERMANY.base(march).hours  # the clocks go forward, so not 744
+>>> EEX_EUROPE.base(march).hours  # the clocks go forward, so not 744
 743
->>> EEX_GERMANY.peak(march).mwh(10)
+>>> EEX_EUROPE.peak(march).mwh(10)
 2760
 """
 
@@ -47,6 +57,7 @@ from commodities._checks import require_aware, require_date, require_int, requir
 from commodities._clock import clock_time
 
 __all__ = [
+    "EEX_EUROPE",
     "EEX_GERMANY",
     "ICE_BRITAIN",
     "Convention",
@@ -76,7 +87,7 @@ class Interval(NamedTuple):
 
 @dataclass(frozen=True, slots=True)
 class Delivery:
-    """The hours a contract covers. Get one from `EEX_GERMANY` or `ICE_BRITAIN`, or make one from your own intervals.
+    """The hours a contract covers. Get one from `EEX_EUROPE` or `ICE_BRITAIN`, or make one from your own intervals.
 
     - `intervals`: each unbroken stretch, in order. Base over a month is one. Peak is one for each weekday.
 
@@ -152,6 +163,22 @@ class Delivery:
             for n in range((end - start) // step)
         )
 
+    def overlap(self, other: Delivery) -> Delivery:
+        """The hours that are in both, such as the part of a year that is in March. It has no hours if none are.
+
+        Raises ValueError if they share part of an hour, which only intervals of your own can.
+
+        >>> EEX_EUROPE.peak(year(2027)).overlap(EEX_EUROPE.base(month(2027, 3))).hours
+        276
+        """
+        shared = []
+        ours, theirs = list(self.intervals[::-1]), list(other.intervals[::-1])
+        while ours and theirs:
+            start, end = max(ours[-1].start, theirs[-1].start), min(ours[-1].end, theirs[-1].end)
+            shared.append((start, end))
+            (ours if ours[-1].end == end else theirs).pop()
+        return _delivery(shared)
+
     def _some(self) -> tuple[Interval, ...]:
         if not self.intervals:
             raise ValueError("there are no delivery hours on these days")
@@ -174,7 +201,7 @@ def _delivery(pieces: Iterable[tuple[dt.datetime, dt.datetime]]) -> Delivery:
 
 @dataclass(frozen=True, slots=True)
 class Convention:
-    """How one exchange counts the hours. `EEX_GERMANY` and `ICE_BRITAIN` are the two we have checked.
+    """How one exchange counts the hours. `EEX_EUROPE` and `ICE_BRITAIN` are the two we have checked.
 
     - `day_starts`: the hour a delivery day starts: 0, or from 12 to 23 on the day before the one it is named after.
     - `peak_hours`: when peak starts and ends, from Monday to Friday. Both must be inside one delivery day.
@@ -260,8 +287,11 @@ class Convention:
         return clock_time(day + (later - evening_before) * _DAY, hour, self.timezone)
 
 
-EEX_GERMANY = Convention("EEX German Power Futures", ZoneInfo("Europe/Berlin"), day_starts=0, peak_hours=(8, 20))
-"""German power on EEX."""
+EEX_EUROPE = Convention("EEX Power Futures", ZoneInfo("Europe/Berlin"), day_starts=0, peak_hours=(8, 20))
+"""Power on EEX, for any country in Europe. All of them follow the German clock."""
+
+EEX_GERMANY = EEX_EUROPE
+"""The same hours, under the name they had first."""
 
 ICE_BRITAIN = Convention(
     "ICE UK Electricity Futures (Gregorian)", ZoneInfo("Europe/London"), day_starts=23, peak_hours=(7, 19)

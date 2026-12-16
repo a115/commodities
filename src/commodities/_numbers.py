@@ -19,7 +19,7 @@ def to_decimal(value: Fraction) -> Decimal:
     return PRECISION.divide(Decimal(value.numerator), Decimal(value.denominator))
 
 
-def exact_sum(values: Iterable[Decimal]) -> Fraction:
+def exact_sum(values: Iterable[float | Decimal]) -> Fraction:
     """The exact total. Many times faster than adding fractions, because most prices share a few denominators."""
     by_denominator: defaultdict[int, int] = defaultdict(int)
     for value in values:

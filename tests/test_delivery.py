@@ -56,7 +56,11 @@ def work_out(case: Any, rules: ModuleType = delivery) -> Any:
     on = which_days(case, rules)
     if shape == "efa_block":
         return rules.efa_block(on, *given)
-    convention = {"EEX Germany": rules.EEX_GERMANY, "ICE Britain": rules.ICE_BRITAIN}[case["contract"]]
+    convention = {
+        "EEX Europe": rules.EEX_EUROPE,
+        "EEX Germany": rules.EEX_GERMANY,
+        "ICE Britain": rules.ICE_BRITAIN,
+    }[case["contract"]]
     return getattr(convention, shape)(on, *given)
 
 
@@ -83,6 +87,19 @@ def test_delivery(case: Any) -> None:
     assert is_right(case)
 
 
+def overlap_is_right(case: Any, rules: ModuleType = delivery) -> bool:
+    one, other = work_out(case["one"], rules), work_out(case["other"], rules)
+    shared = one.overlap(other)
+    if shared != other.overlap(one) or shared.hours != case["hours"]:
+        return False
+    return "start" not in case or (shared.start, shared.end) == tuple(at(case[end]) for end in ("start", "end"))
+
+
+@pytest.mark.parametrize("case", CASES["overlap"], ids=lambda case: case["why"])
+def test_overlap(case: Any) -> None:
+    assert overlap_is_right(case)
+
+
 @pytest.mark.parametrize("case", CASES["delivery_refused"], ids=lambda case: case["why"])
 def test_refused(case: Any) -> None:
     with pytest.raises(ValueError, match=r"must be|must appear once|not inside|before the first|Invalid week"):
@@ -103,6 +120,11 @@ MISTAKES = {
     ],
     "British peak in German hours": [("peak_hours=(7, 19)", "peak_hours=(8, 20)")],
     "German peak in British hours": [("peak_hours=(8, 20)", "peak_hours=(7, 19)")],
+    "an overlap runs from the first start": [("max(ours[-1].start,", "min(ours[-1].start,")],
+    "an overlap runs to the last end": [("min(ours[-1].end,", "max(ours[-1].end,")],
+    "only the first piece in each interval overlaps": [
+        ("(ours if ours[-1].end == end else theirs).pop()", "ours.pop(), theirs.pop()")
+    ],
     "peak on Saturdays": [("day.weekday() < 5", "day.weekday() < 6")],
     "no peak on Fridays": [("day.weekday() < 5", "day.weekday() < 4")],
     "German hours in British time": [('ZoneInfo("Europe/Berlin")', 'ZoneInfo("Europe/London")')],
@@ -127,9 +149,10 @@ MISTAKES = {
 
 def failures(rules: ModuleType) -> list[str]:
     wrong = []
-    for case in CASES["delivery"]:
+    worked = [(is_right, case) for case in CASES["delivery"]] + [(overlap_is_right, case) for case in CASES["overlap"]]
+    for check, case in worked:
         try:
-            right = is_right(case, rules)
+            right = check(case, rules)
         except ValueError:
             right = False
         if not right:
@@ -255,6 +278,26 @@ def test_british_contracts_are_made_of_settlement_periods() -> None:
         ("2027-12-31", 47),
         ("2027-12-31", 48),
     ]
+
+
+@given(*[st.sets(st.integers(0, 40))] * 2)
+def test_an_overlap_is_the_hours_in_both(one: set[int], other: set[int]) -> None:
+    first = dt.datetime(2027, 3, 28, tzinfo=dt.UTC)
+
+    def delivered(hours: set[int]) -> Delivery:
+        starts = [first + dt.timedelta(hours=hour) for hour in sorted(hours)]
+        return Delivery(tuple(Interval(start, start + dt.timedelta(hours=1)) for start in starts))
+
+    assert delivered(one).overlap(delivered(other)) == delivered(one & other)
+
+
+def test_an_overlap_of_part_of_an_hour_is_refused() -> None:
+    on_the_hour = Delivery((Interval(at("2027-01-04T07:00Z"), at("2027-01-04T09:00Z")),))
+    half_past = Delivery((Interval(at("2027-01-04T07:30Z"), at("2027-01-04T08:30Z")),))
+    assert on_the_hour.overlap(half_past).hours == 1
+    later = Delivery((Interval(at("2027-01-04T08:30Z"), at("2027-01-04T10:30Z")),))
+    with pytest.raises(ValueError, match="must be a whole number of hours"):
+        on_the_hour.overlap(later)
 
 
 def test_the_repeated_hour_is_two_different_hours() -> None:
