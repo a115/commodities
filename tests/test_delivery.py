@@ -319,6 +319,11 @@ def test_a_delivery_that_makes_no_sense_is_refused(intervals: Any, why: str) -> 
         Delivery(tuple(Interval(*pair) for pair in intervals))
 
 
+def test_three_times_are_not_a_start_and_an_end() -> None:
+    with pytest.raises(ValueError, match="zip"):
+        Delivery(((NINE, TEN, ELEVEN),))  # type: ignore[arg-type]
+
+
 @pytest.mark.parametrize(
     ("day_starts", "peak_hours"),
     [(6, (8, 20)), (24, (8, 20)), (-1, (8, 20)), (0, (20, 8)), (23, (20, 24)), (0, (8, 25))],

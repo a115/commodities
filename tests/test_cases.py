@@ -4,12 +4,14 @@ import datetime as dt
 import json
 from collections.abc import Callable
 from decimal import Decimal, localcontext
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from commodities._numbers import to_decimal
 from commodities.gas.gb import (
     GasDay,
     gbp_per_mwh_to_pence_per_therm,
@@ -198,7 +200,7 @@ def test_balancing(case: Any, order: int) -> None:
     assert not any(line.charge.is_signed() for line in result.lines)
     assert result.charge == Decimal(case["charge"])
     for side, volume in (("offer", result.offer_volume), ("bid", result.bid_volume)):
-        assert volume == sum(line.volume for line in result.lines if line.side == side)
+        assert volume == to_decimal(sum((Fraction(x.volume) for x in result.lines if x.side == side), Fraction(0)))
 
 
 BALANCING_REFUSED = (

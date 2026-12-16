@@ -295,7 +295,8 @@ def system_price(
         )
         for action in actions
     ]
-    instructions = (row for row in rows if row.action.pair is not None)
+    # One instruction can buy and sell on the same pair. A volume of zero did neither, so it can't be a second one.
+    instructions = (row for row in rows if row.action.pair is not None and row.left)
     require_once(
         ((r.action.unit, r.action.acceptance, r.action.pair, "bought" if r.side > 0 else "sold") for r in instructions),
         "instruction",

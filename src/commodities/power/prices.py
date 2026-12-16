@@ -42,8 +42,9 @@ def average_price(delivery: Delivery, prices: Iterable[tuple[dt.datetime, Decima
     Prices wholly outside the delivery are ignored, so you can pass a whole month and ask for its peak. Below zero is a
     price like any other, and so is zero. The answer is rounded to 28 significant digits, a half to the even digit.
 
-    If the prices change from hours to quarter hours part of the way through, average each part, then use
-    `implied_price` to put them together.
+    If the prices change between hours and quarter hours part of the way through, average each part, then use
+    `implied_price` to put them together. Give each part only its own prices: every price you pass is taken to last
+    `minutes`, so the last quarter hours before an hourly part would seem to run into it, and be refused.
 
     Raises ValueError if a period has no price, or two; if a price runs into the delivery without starting with one of
     its periods, as quarter hours do when `minutes` is 60; if there are no hours, such as peak at a weekend; or for a

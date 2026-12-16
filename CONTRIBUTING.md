@@ -25,6 +25,10 @@ They check that:
 3. **Planted mistakes**, as in `tests/test_mistakes.py`. The `planted` fixture does the work. Put in each mistake that someone could easily make, and the cases must catch it.
 4. **A comparison with official figures**, where any are published, as a script in `tools/` that anyone can run. A few of those figures can go in `observations/`, as published, so that a test can use them without a network. Record in `checks/` which days you compared and how each came out, and say how you chose them.
 
+5. **No break that goes unnoticed without a reason.** Run `uv run python tools/break_it.py`. It breaks the library in over 500 small ways, one at a time, and lists any that no test notices. Write a test for it. If the break changes no answer and no refusal, add it to `checks/unnoticed_breaks.json` with the reason. We run this before every release.
+
+If nobody publishes figures to compare with, work the answer out a second way in a test, with simpler code that shares as little as it can with the library. `test_every_set_of_times` is an example.
+
 Name a rule after whoever wrote it, such as an exchange. Two contracts in one country can have different hours.
 
 Money is always `Decimal`, and a time always has a timezone. If a value could mean two things, refuse it.

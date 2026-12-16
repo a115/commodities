@@ -161,4 +161,4 @@ Nine of the half hours are in `observations/`, and the tests check them at every
 
 ## Precision
 
-Money and volumes are `Decimal`. Accepted volumes and system prices are worked out in exact fractions, with no tolerance anywhere, and an answer that never ends, such as a third, comes back to 28 digits. Payments and charges are worked out to 28 digits. None of these depend on the precision your program has set for `Decimal`. The conversions do, like any other sum. A conversion gives you a `Decimal` if you give it one, and a `float` if you give it an `int` or a `float`.
+Money and volumes are `Decimal`. Everything in settlement is worked out in exact fractions, with no tolerance anywhere, and an answer that never ends, such as a third, comes back to 28 digits. None of these depend on the precision your program has set for `Decimal`. The conversions do, like any other sum. A conversion gives you a `Decimal` if you give it one, and a `float` if you give it an `int` or a `float`.

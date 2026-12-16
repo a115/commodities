@@ -1,5 +1,16 @@
 # Changes
 
+## 0.7.1, 16 December 2026
+
+Two fixes. Neither changes a payment by as much as a penny.
+
+- `system_price` refused an instruction if you gave it a purchase of zero volume beside its sale, and said that the sale was there twice. An action of zero volume now never counts as a repeat.
+- `cashflow` and `non_delivery` rounded to 28 digits along the way, so the order of the pairs could change the last digits. They now round once, at the end, like everything else in settlement. An answer may have fewer zeros at the end: `1537.5`, not `1537.50`.
+
+`average_price` now says what to do with prices that change between hours and quarter hours: give each part only its own.
+
+`tools/break_it.py` breaks the library in over 500 small ways, one at a time, and lists any that the tests don't notice. Each one left is in `checks/unnoticed_breaks.json`, with the reason it changes nothing.
+
 ## 0.7.0, 15 December 2026
 
 New: `commodities.power.prices`, arithmetic on the prices of power contracts.

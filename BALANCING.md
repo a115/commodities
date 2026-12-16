@@ -33,7 +33,7 @@ accepted = accepted_volumes(
 )
 
 [pair.offer_volume for pair in accepted.pairs]  # [Decimal('8.75'), Decimal('6.25')]
-cashflow(accepted.pairs, loss_multiplier=D(1))  # Decimal('1537.50')
+cashflow(accepted.pairs, loss_multiplier=D(1))  # Decimal('1537.5')
 ```
 
 The battery sold 8.75 MWh at £90 and 6.25 MWh at £120, so it is paid £1,537.50.
