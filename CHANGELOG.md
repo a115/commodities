@@ -1,5 +1,11 @@
 # Changes
 
+## Not released yet
+
+Fixed: `system_price` refused an instruction if you gave it a purchase of zero volume beside its sale, and said that the sale was there twice. An action of zero volume now never counts as a repeat. No price was wrong.
+
+`tools/break_it.py` breaks the library in over 500 small ways, one at a time, and lists any that the tests don't notice. Each one left is in `checks/unnoticed_breaks.json`, with the reason it changes nothing.
+
 ## 0.7.0, 15 December 2026
 
 New: `commodities.power.prices`, arithmetic on the prices of power contracts.

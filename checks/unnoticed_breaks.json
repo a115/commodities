@@ -1,0 +1,119 @@
+{
+ "about": "Every break that tools/break_it.py makes and no test notices, and why it changes no answer and no refusal.",
+ "unnoticed": [
+  {
+   "file": "src/commodities/power/delivery.py",
+   "was": "return _delivery(zip(ends[::2], ends[1::2], strict=True))",
+   "becomes": "return _delivery(zip(ends[::2], ends[1::2], strict=False))",
+   "why": "every stretch has two ends, so there is always an even number of them"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "(offers if moved > 0 else bids)[acceptance, pair] += moved",
+   "becomes": "(offers if (moved >= 0) else bids)[acceptance, pair] += moved",
+   "why": "a movement of zero has already been left out"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "far = max([*levels, tops[-1][1] if tops else plan], key=lambda level: level * side)",
+   "becomes": "far = max([*levels, tops[-1][1] if tops else plan], key=lambda level: ((level) / (side)))",
+   "why": "`side` is 1 or -1, and dividing by either is the same as multiplying"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "for acceptance, (before, after) in zip(issued, pairwise(levels), strict=True):",
+   "becomes": "for acceptance, (before, after) in zip(issued, pairwise(levels), strict=False):",
+   "why": "there is always one more level than there are instructions"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "if before * after < 0:",
+   "becomes": "if (before * after <= 0):",
+   "why": "it only adds a cut where the stretch already starts or ends"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "if pair.number != place * side:",
+   "becomes": "if pair.number != ((place) / (side)):",
+   "why": "`side` is 1 or -1, and dividing by either is the same as multiplying"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "if self.mw * self.number < 0:",
+   "becomes": "if ((self.mw) / (self.number)) < 0:",
+   "why": "a pair's number is never 0 here, and only the sign of the answer is used"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "if tops and plan * side >= 0:",
+   "becomes": "if tops and ((plan) / (side)) >= 0:",
+   "why": "`side` is 1 or -1, and dividing by either is the same as multiplying"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "ordered = sorted((pair for pair in pairs if pair.number * side > 0), key=lambda pair: abs(pair.number))",
+   "becomes": "ordered = sorted((pair for pair in pairs if ((pair.number) / (side)) > 0), key=lambda pair: abs(pair.number))",
+   "why": "`side` is 1 or -1, and dividing by either is the same as multiplying"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "ordered = sorted((pair for pair in pairs if pair.number * side > 0), key=lambda pair: abs(pair.number))",
+   "becomes": "ordered = sorted((pair for pair in pairs if (pair.number * side >= 0)), key=lambda pair: abs(pair.number))",
+   "why": "a pair's number is never 0"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "times.update(time for time in (ramp.start, ramp.end) if period.start < time < period.end)",
+   "becomes": "times.update(time for time in (ramp.start, ramp.end) if (period.start < time <= period.end))",
+   "why": "the start and end of the period are in the set already"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
+   "was": "times.update(time for time in (ramp.start, ramp.end) if period.start < time < period.end)",
+   "becomes": "times.update(time for time in (ramp.start, ramp.end) if (period.start <= time < period.end))",
+   "why": "the start and end of the period are in the set already"
+  },
+  {
+   "file": "src/commodities/power/gb/imbalance.py",
+   "was": "((r.action.unit, r.action.acceptance, r.action.pair, \"bought\" if r.side > 0 else \"sold\") for r in instructions),",
+   "becomes": "((r.action.unit, r.action.acceptance, r.action.pair, \"bought\" if (r.side >= 0) else \"sold\") for r in instructions),",
+   "why": "a side is 1 or -1, never 0"
+  },
+  {
+   "file": "src/commodities/power/gb/imbalance.py",
+   "was": "if self.pair is not None and self.acceptance is not None:",
+   "becomes": "if ((self.pair is not None) or (self.acceptance is not None)):",
+   "why": "the line before refuses one without the other"
+  },
+  {
+   "file": "src/commodities/power/gb/imbalance.py",
+   "was": "price += Fraction(buy_adjuster if net > 0 else sell_adjuster)",
+   "becomes": "price += Fraction(buy_adjuster if (net >= 0) else sell_adjuster)",
+   "why": "if the net volume is 0, every action is netted off and the market price is used"
+  },
+  {
+   "file": "src/commodities/power/gb/imbalance.py",
+   "was": "return (True, Fraction(0)) if self.price is None else (False, self.price * self.side)",
+   "becomes": "return (True, Fraction(0)) if self.price is None else (False, ((self.price) / (self.side)))",
+   "why": "a side is 1 or -1, and dividing by either is the same as multiplying"
+  },
+  {
+   "file": "src/commodities/power/gb/imbalance.py",
+   "was": "return (True, Fraction(0)) if self.price is None else (False, self.price * self.side)",
+   "becomes": "return (True, Fraction(1)) if self.price is None else (False, self.price * self.side)",
+   "why": "it only ranks actions that have no price, and they all still tie"
+  },
+  {
+   "file": "src/commodities/power/gb/imbalance.py",
+   "was": "side=1 if action.volume > 0 else -1,",
+   "becomes": "side=1 if (action.volume >= 0) else -1,",
+   "why": "an action of zero volume counts nowhere, whichever side it is on"
+  },
+  {
+   "file": "src/commodities/power/gb/imbalance.py",
+   "was": "to_decimal(volume * self.side)",
+   "becomes": "to_decimal(((volume) / (self.side)))",
+   "why": "a side is 1 or -1, and dividing by either is the same as multiplying"
+  }
+ ]
+}
