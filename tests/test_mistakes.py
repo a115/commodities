@@ -70,11 +70,11 @@ def cashflow(""",
     "pairs that stay still while the plan moves": [
         ("(planned[0] + reach, planned[1] + reach)", "(planned[1] + reach, planned[1] + reach)")
     ],
-    "the plan crossing zero ignored": [("[*path, *edges, (Fraction(0), Fraction(0))]", "[*path, *edges]")],
+    "the plan crossing zero ignored": [("_crossings([*lines, (0, 0)])", "_crossings(lines)")],
     "instructions that cross each other ignored": [
         (
-            "_crossings([*path, *edges, (Fraction(0), Fraction(0))])",
-            "sorted({c for x in path for c in _crossings([x, path[0], *edges, (Fraction(0), Fraction(0))])})",
+            "_crossings([*lines, (0, 0)])",
+            "sorted({c for x in lines for c in _crossings([x, lines[0], *lines[len(path) :], (0, 0)])})",
         )
     ],
     "instructions by when they start": [

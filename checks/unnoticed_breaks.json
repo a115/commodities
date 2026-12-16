@@ -33,6 +33,12 @@
   },
   {
    "file": "src/commodities/power/gb/balancing.py",
+   "was": "if before * after < 0:",
+   "becomes": "if before * after < 1:",
+   "why": "both are whole numbers, so it only lets in zero, which adds a cut where the stretch already starts or ends"
+  },
+  {
+   "file": "src/commodities/power/gb/balancing.py",
    "was": "if pair.number != place * side:",
    "becomes": "if pair.number != ((place) / (side)):",
    "why": "`side` is 1 or -1, and dividing by either is the same as multiplying"
