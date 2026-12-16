@@ -31,7 +31,7 @@ If nobody publishes figures to compare with, work the answer out a second way in
 
 Name a rule after whoever wrote it, such as an exchange. Two contracts in one country can have different hours.
 
-Money is always `Decimal`, and a time always has a timezone. If a value could mean two things, refuse it.
+Settlement money is always `Decimal`. Average prices can be floats too, and are worked out exactly either way. A time always has a timezone. If a value could mean two things, refuse it.
 
 Work settlement out exactly, with no tolerance. If published data has been rounded, deal with that where the script reads it, and say how in `CHECKS.md`.
 

@@ -37,7 +37,7 @@ jobs:
         run: |
           uv build
           for built in dist/*.whl dist/*.tar.gz; do
-            uv run --isolated --no-project --with "$built" --with pytest --with hypothesis --with tzdata pytest -q tests
+            uv run --isolated --no-project --with "$built" --with pytest --with hypothesis --with pandas --with tzdata pytest -q tests
           done
 
   # One name for the branch rule to wait for, whatever the list above becomes.

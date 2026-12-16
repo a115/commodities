@@ -1,0 +1,160 @@
+{
+ "about": "What we compared EEX's final prices with. To repeat it: uv run python tools/check_eex_prices.py",
+ "compared_on": "2026-12-16",
+ "library": "commodities 0.8.0",
+ "fields": {
+  "compared": "how many final prices, by the shape of the future",
+  "by country": "the same, for each country or price zone",
+  "differ": "those that are not the same to the cent",
+  "where the local clock is not the German one": "Romania, Bulgaria, Greece, Finland and Ireland: how many would also match if the hours followed the local clock",
+  "auction prices missing": "not compared, because energy-charts.info did not have every price",
+  "not compared": "futures in euros whose auction prices energy-charts.info does not have"
+ },
+ "results": {
+  "months": [
+   "2025-12",
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "compared": {
+   "Base": 351,
+   "Peak": 143,
+   "Mon-Sun Peak": 12
+  },
+  "by country": {
+   "Austrian": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Belgian": {
+    "Base": 12
+   },
+   "Bulgarian": {
+    "Base": 12
+   },
+   "Croatian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Czech": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Dutch": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "French": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "German": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Greek": {
+    "Base": 11
+   },
+   "Hungarian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Irish SEM": {
+    "Base": 11
+   },
+   "Polish": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Romanian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Serbian": {
+    "Base": 12
+   },
+   "Slovakian": {
+    "Base": 11,
+    "Peak": 12
+   },
+   "Slovenian": {
+    "Base": 12,
+    "Peak": 12
+   },
+   "Spanish": {
+    "Base": 12,
+    "Mon-Sun Peak": 12
+   },
+   "Swiss": {
+    "Base": 11,
+    "Peak": 11
+   },
+   "Nordic DK1": {
+    "Base": 12
+   },
+   "Nordic DK2": {
+    "Base": 12
+   },
+   "Nordic Finland": {
+    "Base": 12
+   },
+   "Nordic NO1": {
+    "Base": 12
+   },
+   "Nordic NO2": {
+    "Base": 12
+   },
+   "Nordic NO3": {
+    "Base": 12
+   },
+   "Nordic NO4": {
+    "Base": 12
+   },
+   "Nordic NO5": {
+    "Base": 12
+   },
+   "Nordic SE1": {
+    "Base": 12
+   },
+   "Nordic SE2": {
+    "Base": 12
+   },
+   "Nordic SE3": {
+    "Base": 12
+   },
+   "Nordic SE4": {
+    "Base": 12
+   }
+  },
+  "differ": [],
+  "where the local clock is not the German one": {
+   "compared": 69,
+   "would also match on the local clock": 1
+  },
+  "auction prices missing": [
+   "2026-11 Croatian Base: 96 of 2880 periods have no price, the first at 2026-11-20 23:00:00+00:00",
+   "2026-11 Dutch Base: 96 of 2880 periods have no price, the first at 2026-11-20 23:00:00+00:00",
+   "2026-11 French Base: 96 of 2880 periods have no price, the first at 2026-11-20 23:00:00+00:00",
+   "2026-11 Greek Base: 96 of 2880 periods have no price, the first at 2026-11-20 23:00:00+00:00",
+   "2026-11 Hungarian Base: 96 of 2880 periods have no price, the first at 2026-11-20 23:00:00+00:00",
+   "2026-10 Irish SEM Base: 96 of 2980 periods have no price, the first at 2026-10-28 23:00:00+00:00",
+   "2026-11 Romanian Base: 96 of 2880 periods have no price, the first at 2026-11-20 23:00:00+00:00",
+   "2026-11 Slovakian Base: 96 of 2880 periods have no price, the first at 2026-11-20 23:00:00+00:00",
+   "2026-11 Swiss Base: 219 of 2880 periods have no price, the first at 2026-10-31 23:15:00+00:00",
+   "2026-11 Swiss Peak: 72 of 1008 periods have no price, the first at 2026-11-02 07:15:00+00:00"
+  ],
+  "not compared": [
+   "Italian",
+   "Nordic System"
+  ]
+ }
+}

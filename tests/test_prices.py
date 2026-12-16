@@ -11,13 +11,14 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import pandas as pd
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from commodities._numbers import to_decimal
 from commodities.power import delivery, prices
-from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, Convention, Delivery, Interval, month
+from commodities.power.delivery import EEX_EUROPE, EEX_GERMANY, ICE_BRITAIN, Convention, Delivery, Interval, month
 from commodities.power.prices import average_price, implied_price
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,13 +40,13 @@ def delivery_of(case: Any) -> Delivery:
     return answer
 
 
-def average(case: Any, rules: ModuleType = prices) -> Any:
-    given = [(dt.datetime.fromisoformat(start), Decimal(price)) for start, price in case["prices"]]
+def average(case: Any, rules: ModuleType = prices, number: Callable[[str], Any] = Decimal) -> Any:
+    given = [(dt.datetime.fromisoformat(start), number(price)) for start, price in case["prices"]]
     return rules.average_price(delivery_of(case["delivery"]), given, minutes=case["minutes"])
 
 
-def implied(case: Any, rules: ModuleType = prices) -> Any:
-    known = [(delivery_of(part), Decimal(price)) for part, price in case["known"]]
+def implied(case: Any, rules: ModuleType = prices, number: Callable[[str], Any] = Decimal) -> Any:
+    known = [(delivery_of(part), number(price)) for part, price in case["known"]]
     return rules.implied_price(delivery_of(case["target"]), known)
 
 
@@ -73,8 +74,8 @@ INSIDE = "for start, price in given if _overlaps(delivery, start, start + length
 ADDS_UP = "if _together(delivery for delivery, _ in known) == target:"
 LEFT = "if _together([target, *(delivery for delivery, _ in others)]) == whole[0]:"
 MISTAKES = {
-    "every day has 24 hours": [("/ len(periods))", "/ (round(len(periods) / 24) * 24 or len(periods)))")],
-    "a missing price is left out": [(MISSING, "if missing := []:"), ("/ len(periods))", "/ (len(inside) or 1))")],
+    "every day has 24 hours": [("/ len(periods),", "/ (round(len(periods) / 24) * 24 or len(periods)),")],
+    "a missing price is left out": [(MISSING, "if missing := []:"), ("/ len(periods),", "/ (len(inside) or 1),")],
     "a missing price is zero": [(MISSING, "if missing := []:")],
     "a price of zero is missing": [(INSIDE, INSIDE.replace("if ", "if price and "))],
     "prices below zero count as zero": [
@@ -87,7 +88,9 @@ MISTAKES = {
     "only the start of a price has to be inside": [
         ("start, start + length)", "start, start + dt.timedelta(microseconds=1))")
     ],
-    "every delivery counts the same": [("return delivery.hours * Fraction(price)", "return Fraction(price)")],
+    "every delivery counts the same": [
+        ("return delivery.hours * Fraction(*exact(price))", "return Fraction(*exact(price))")
+    ],
     "the right number of hours is enough": [
         (ADDS_UP, "if sum(delivery.hours for delivery, _ in known) == target.hours:"),
         (LEFT, "if target.hours + sum(delivery.hours for delivery, _ in others) == whole[0].hours:"),
@@ -95,7 +98,7 @@ MISTAKES = {
     "overlaps are ignored": [
         ("chain.from_iterable(part.intervals for part in parts)", "{hour for part in parts for hour in part.split(60)}")
     ],
-    "the whole is divided by its own hours": [("Fraction(0))) / target.hours)", "Fraction(0))) / whole[0].hours)")],
+    "the whole is divided by its own hours": [("(left / target.hours,", "(left / whole[0].hours,")],
     "only the first delivery can be the whole": [("in enumerate(known):", "in enumerate(known[:1]):")],
     "a price for no hours is ignored": [
         ("if not delivery.intervals:", 'if not delivery.intervals and name != "known delivery":')
@@ -221,12 +224,52 @@ def test_the_error_names_the_first_price_that_does_not_fit() -> None:
         average_price(block, quarters, minutes=60)
 
 
-def test_prices_are_decimals() -> None:
-    block = EEX_GERMANY.block([dt.date(2027, 1, 4)], 8, 9)
-    with pytest.raises(TypeError, match="price must be a Decimal, not float"):
-        average_price(block, [(block.start, 80.5)], minutes=60)  # type: ignore[list-item]
-    with pytest.raises(TypeError, match="price must be a Decimal, not int"):
-        implied_price(block, [(block, 80)])  # type: ignore[list-item]
+@pytest.mark.parametrize(("work_out", "case", "answer"), WORKED, ids=[case["why"] for _, case, _ in WORKED])
+def test_floats_give_the_same_answer_as_a_float(work_out: Callable[..., Any], case: Any, answer: str) -> None:
+    got = work_out(case, number=float)
+    assert isinstance(got, float)
+    assert got == pytest.approx(float(answer), rel=1e-14)
+
+
+def test_floats_are_rounded_once() -> None:
+    # Adding these one at a time as floats gives 0.09999999999999999.
+    block = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 18)
+    assert average_price(block, [(hour.start, 0.1) for hour in block.split(60)], minutes=60) == 0.1
+
+
+def test_prices_are_all_decimals_or_none() -> None:
+    block = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 9)
+    halves = [half.start for half in block.split(30)]
+    mixed = zip(halves, [80.5, Decimal(80)], strict=True)
+    with pytest.raises(TypeError, match="every price must be a Decimal, or none"):
+        average_price(block, mixed, minutes=30)  # type: ignore[arg-type]
+    parts = [(EEX_EUROPE.block([dt.date(2027, 1, 4)], n, n + 1), price) for n, price in ((8, 80.5), (9, Decimal(80)))]
+    with pytest.raises(TypeError, match="every price must be a Decimal, or none"):
+        implied_price(EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 10), parts)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("kind", ["float64", "float32", "int64", "Float64", "Float32", "Int64", "Int16", "UInt8"])
+def test_a_pandas_column(kind: str) -> None:
+    hours = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 12)
+    parts = [EEX_EUROPE.block([dt.date(2027, 1, 4)], hour, hour + 1) for hour in range(8, 12)]
+    index = pd.date_range("2027-01-04 08:00", periods=4, freq="h", tz="Europe/Berlin")
+    column = pd.Series([250, 251, 252, 254], index=index).astype(kind)  # the total is more than a UInt8 can hold
+    for answer in (
+        average_price(hours, column.items(), minutes=60),
+        implied_price(hours, zip(parts, (price for _, price in column.items()), strict=True)),
+    ):
+        assert type(answer) is float
+        assert answer == 251.75
+
+
+def test_a_missing_price_in_a_pandas_column() -> None:
+    hours = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 12)
+    index = pd.date_range("2027-01-04 08:00", periods=4, freq="h", tz="Europe/Berlin")
+    with pytest.raises(ValueError, match="price must be a finite number, not nan"):
+        average_price(hours, pd.Series([80, 81, None, 82], index=index).items(), minutes=60)
+    for kind in ("Float64", "Int64"):
+        with pytest.raises(TypeError, match="price must be a number, not NAType"):
+            average_price(hours, pd.Series([80, 81, None, 82], index=index, dtype=kind).items(), minutes=60)
 
 
 def test_the_answer_does_not_depend_on_your_decimal_settings() -> None:

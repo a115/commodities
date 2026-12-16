@@ -40,6 +40,17 @@ def require_number(value: float | Decimal, name: str) -> None:
         raise ValueError(f"{name} must be a finite number, not {value}")
 
 
+def require_one_kind(values: Iterable[float | Decimal], name: str) -> bool:
+    """Whether they are Decimals. Refuses a mixture of those and floats, as Python does when it adds them."""
+    kinds = set()
+    for value in values:
+        require_number(value, name)
+        kinds.add(isinstance(value, Decimal))
+    if len(kinds) > 1:
+        raise TypeError(f"every {name} must be a Decimal, or none")
+    return kinds == {True}
+
+
 def require_decimal(value: Decimal, name: str) -> None:
     """Money is worked out in Decimal only, so that a penny stays a penny."""
     if not isinstance(value, Decimal):
