@@ -12,7 +12,8 @@ baseload, what was metered after losses), which market price, and what happens w
 generator was told to stop. Work those out first and pass the result. There are no floors, caps or indexation here.
 
 Amounts are Decimal, in the currency of the prices, and worked out exactly. Each one is rounded once, to 28 significant
-digits, as `Decimal` does. How to round them to the penny is up to the contract.
+digits, as `Decimal` does. The total is the exact sum, rounded on its own, so if amounts ever need more than 28 digits,
+the periods can add up to a total that differs in the last one. How to round them to the penny is up to the contract.
 """
 
 from __future__ import annotations

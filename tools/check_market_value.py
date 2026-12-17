@@ -16,7 +16,7 @@ same day, so they are the same revision.
 
 They round to three decimals of a cent per kWh. Ours must be within half of the last one.
 
-It prints what it compared, and fails if anything differs. Nothing is saved.
+It prints what it compared, and fails if anything differs or a month could not be compared. Nothing is saved.
 """
 
 from __future__ import annotations
@@ -156,7 +156,8 @@ def compare(last: dt.date) -> dict[str, Any]:
         more_prices, more_solar = series(begin, until)
         prices |= more_prices
         solar |= more_solar
-    result: dict[str, Any] = {"first": str(months[0][0]), "last": str(months[-1][-1]), "compared": 0}
+    result: dict[str, Any] = {"first": str(months[0][0]), "last": str(months[-1][-1]), "months": len(months)}
+    result["compared"] = 0
     result |= {"unpublished": [], "differ": {}, "average_differ": {}, "below_zero": {}, "corrected": {}}
     for days in months:
         name = f"{days[0]:%Y-%m}"
@@ -198,7 +199,9 @@ def main() -> int:
     year, number_of_month = map(int, given.split("-"))
     result = compare(month(year, number_of_month)[-1])
     print(json.dumps(result, indent=1, ensure_ascii=False))
-    return 1 if result["differ"] or result["average_differ"] else 0
+    # A month left out fails the run too, or a run that compared nothing would pass.
+    complete = result["compared"] == result["months"] and not result["unpublished"]
+    return 0 if complete and not result["differ"] and not result["average_differ"] else 1
 
 
 if __name__ == "__main__":
