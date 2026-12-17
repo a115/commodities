@@ -25,9 +25,26 @@ They check that:
 3. **Planted mistakes**, as in `tests/test_mistakes.py`. The `planted` fixture does the work. Put in each mistake that someone could easily make, and the cases must catch it.
 4. **A comparison with official figures**, where any are published, as a script in `tools/` that anyone can run. A few of those figures can go in `observations/`, as published, so that a test can use them without a network. Record in `checks/` which days you compared and how each came out, and say how you chose them.
 
+   The script works out for itself which days, months or prices it should compare, from the dates it was given, never from what it happened to download. Then it fails if one is missing, if one comes twice, if it compared nothing, or if one differs. The only ones it may leave out are listed in the script, each with its reason, and it reports them. Where a source changes a figure it has already published, the script says so apart from any difference in ours, so that a correction is never taken for a mistake in the library, nor the other way round. The script has tests too, in `tests/test_checkers.py`, with made-up downloads, that show it fails in each of those ways. `tools/complete.py` does the comparing. Where a source revises past figures, record our own answer for each in `checks/`, with a hash of the inputs we read, so that a later difference shows what changed: our answer, their figure or the inputs.
+
 5. **No break that goes unnoticed without a reason.** Run `uv run python tools/break_it.py`. It breaks the library in over 500 small ways, one at a time, and lists any that no test notices. Write a test for it. If the break changes no answer and no refusal, add it to `checks/unnoticed_breaks.json` with the reason. We run this before every release.
 
-If nobody publishes figures to compare with, work the answer out a second way in a test, with simpler code that shares as little as it can with the library. `test_every_set_of_times` is an example.
+6. **A second way to the answer.** Work it out again in a test, with slow, simple code that shares nothing with the library: not its periods, its clocks, its sums or its rounding, or the two could agree because they share a mistake. Then compare the two on random inputs, with clock changes both ways, prices and volumes of different lengths, gaps, repeats, prices below zero and very large and very small numbers. Don't make the second way faster. It is only worth having because it is easy to read. Put it in `tests/reference.py`, without importing anything from `commodities`, and the comparison in `tests/test_against_reference.py`. Check with `--hypothesis-show-statistics` that most examples get an answer rather than a refusal, and plant a mistake to see the test catch it. For a longer run: `REFERENCE_EXAMPLES=1000 uv run pytest tests/test_against_reference.py`.
+
+## Before a release
+
+Every release passes all four of these, and none stands in for another:
+
+| | What it shows |
+|---|---|
+| Cases worked out by hand | The library agrees with answers worked out from the source, without it |
+| Random inputs against a second way | It agrees with code written separately, on inputs nobody chose |
+| `tools/break_it.py` | The tests notice when the code is wrong in a small, likely way |
+| The scripts in `tools/` | It agrees with the figures that exchanges and regulators publish |
+
+A break counts as caught only when a test finds a wrong answer. `break_it` runs the tests with the same random examples every time and no time limits, so a test can't fail because the computer was busy and be taken for a catch. A run that times out, or a pytest that stops for any other reason, is reported apart and fails `break_it`: it is a problem with the run, not a catch. For a wider random search than the usual run, use `HYPOTHESIS_PROFILE=explore uv run pytest`.
+
+If a source such as energy-charts.info can't be reached at release time, try again. If it still can't, release, and say in the changelog which comparisons were not repeated. Never count them as passed. Run them again when the source is back.
 
 Name a rule after whoever wrote it, such as an exchange. Two contracts in one country can have different hours.
 

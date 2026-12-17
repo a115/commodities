@@ -23,18 +23,17 @@ Decimal('71.13')
 from __future__ import annotations
 
 import datetime as dt
-from bisect import bisect_left, bisect_right
+from bisect import bisect_right
 from collections.abc import Iterable
 from decimal import Decimal
 from fractions import Fraction
 from itertools import chain
-from typing import TypeVar, overload
+from typing import overload
 
-from commodities._checks import require_aware, require_once, require_one_kind
+from commodities._checks import require_number, require_one_kind
 from commodities._numbers import exact, exact_sum, to_decimal
+from commodities.power._periods import in_periods, require_hours
 from commodities.power.delivery import Delivery
-
-_Number = TypeVar("_Number", bound=float | Decimal)
 
 __all__ = ["average_price", "capture_price", "capture_rate", "implied_price", "volume_weighted_price"]
 
@@ -75,7 +74,7 @@ def average_price(
     """
     given = list(prices)
     decimals = require_one_kind((price for _, price in given), "price")
-    periods, inside = _in_periods(delivery, given, minutes, "price")
+    periods, inside = in_periods(delivery, given, minutes, "price")
     return _rounded(exact_sum(inside.values()) / len(periods), decimals=decimals)
 
 
@@ -244,9 +243,13 @@ class _Weighted:
         name: str,
     ) -> None:
         prices, volumes = list(prices), list(volumes)
+        for _, price in prices:
+            require_number(price, "price")
+        for _, volume in volumes:
+            require_number(volume, name)
         self.decimals = require_one_kind(chain((p for _, p in prices), (v for _, v in volumes)), f"price and {name}")
-        starts, self.priced = _in_periods(delivery, prices, minutes, "price")
-        _, measured = _in_periods(delivery, volumes, minutes if volume_minutes is None else volume_minutes, name)
+        starts, self.priced = in_periods(delivery, prices, minutes, "price")
+        _, measured = in_periods(delivery, volumes, minutes if volume_minutes is None else volume_minutes, name)
         if volume_minutes is not None and volume_minutes > minutes:
             raise ValueError(
                 f"each {name} must last as long as a price, or a part of one: not {volume_minutes} minutes"
@@ -292,9 +295,9 @@ def implied_price(target: Delivery, known: Iterable[tuple[Delivery, float | Deci
     Decimal('64.99')
     """
     known = list(known)
-    _require_hours(target, "target")
+    require_hours(target, "target")
     for delivery, _ in known:
-        _require_hours(delivery, "known delivery")
+        require_hours(delivery, "known delivery")
     decimals = require_one_kind((price for _, price in known), "price")
     if _together(delivery for delivery, _ in known) == target:
         return _rounded(sum(map(_value, known), Fraction(0)) / target.hours, decimals=decimals)
@@ -306,24 +309,6 @@ def implied_price(target: Delivery, known: Iterable[tuple[Delivery, float | Deci
     raise ValueError(
         "the known deliveries must add up to the target, or one must be the target and the others together"
     )
-
-
-def _in_periods(
-    delivery: Delivery, values: Iterable[tuple[dt.datetime, _Number]], minutes: int, name: str
-) -> tuple[list[dt.datetime], dict[dt.datetime, _Number]]:
-    """When each period of the delivery starts, in order, and its value. Refuses a period with none, or two."""
-    periods = [period.start for period in delivery.split(minutes)]
-    _require_hours(delivery, "delivery")
-    given = [(require_aware(start, "start"), price) for start, price in values]
-    require_once((start for start, _ in given), "start")  # in UTC, where an hour that the clocks repeat is two
-    length = dt.timedelta(minutes=minutes)
-    inside = {start: price for start, price in given if _overlaps(delivery, start, start + length)}
-    if missing := [start for start in periods if start not in inside]:
-        raise ValueError(f"{len(missing)} of {len(periods)} periods have no {name}, the first at {missing[0]}")
-    if len(inside) > len(periods):
-        astray = min(inside.keys() - set(periods))
-        raise ValueError(f"the {name} at {astray} must start with a period of {minutes} minutes")
-    return periods, inside
 
 
 def _rounded(price: Fraction, *, decimals: bool) -> float | Decimal:
@@ -342,13 +327,3 @@ def _together(parts: Iterable[Delivery]) -> Delivery | None:
         return Delivery(tuple(sorted(chain.from_iterable(part.intervals for part in parts))))
     except ValueError:
         return None
-
-
-def _overlaps(delivery: Delivery, start: dt.datetime, end: dt.datetime) -> bool:
-    before = bisect_left(delivery.intervals, end, key=lambda interval: interval.start)
-    return before > 0 and start < delivery.intervals[before - 1].end
-
-
-def _require_hours(delivery: Delivery, name: str) -> None:
-    if not delivery.intervals:
-        raise ValueError(f"the {name} must have at least one hour")
