@@ -1,0 +1,149 @@
+{
+ "about": "What we compared OMIE's day-ahead averages and OMIP's indices with. To repeat it: uv run python tools/check_omie.py",
+ "compared_on": "2026-12-17",
+ "library": "commodities 0.8.0, before the release of 0.9.0",
+ "fields": {
+  "omie days, omie months": "Spain's and Portugal's day-ahead price: our average over OMIP_IBERIA.base against the one OMIE publishes, by country",
+  "compared": "how many averages",
+  "differ": "more than half a cent away: ours, OMIE's, and the average of the days' averages, in which each day counts the same",
+  "not explained": "months where the average of the days doesn't give OMIE's figure either",
+  "published again": "days that OMIE published more than once. We used the latest file",
+  "periods": "how many prices the days had, in hours and in quarter hours",
+  "omip": "OMIP's indices for the one day it gives as an example: our averages of OMIE's prices over OMIP's hours, and its solar weights"
+ },
+ "results": {
+  "omie": {
+   "days": {
+    "Spain": {
+     "compared": 338,
+     "differ": {}
+    },
+    "Portugal": {
+     "compared": 338,
+     "differ": {}
+    }
+   },
+   "months": {
+    "Spain": {
+     "compared": 11,
+     "differ": {
+      "2023-03": [
+       "89.6956",
+       "89.61",
+       "89.6133"
+      ],
+      "2023-10": [
+       "90.0312",
+       "90.14",
+       "90.1357"
+      ],
+      "2024-03": [
+       "20.3052",
+       "20.28",
+       "20.2790"
+      ],
+      "2024-10": [
+       "68.5538",
+       "68.54",
+       "68.5416"
+      ],
+      "2025-03": [
+       "53.0945",
+       "53.03",
+       "53.0272"
+      ],
+      "2025-10": [
+       "75.7478",
+       "75.78",
+       "75.7807"
+      ],
+      "2026-03": [
+       "41.7665",
+       "41.71",
+       "41.7106"
+      ],
+      "2026-10": [
+       "166.5857",
+       "166.66",
+       "166.6592"
+      ]
+     },
+     "not explained": []
+    },
+    "Portugal": {
+     "compared": 11,
+     "differ": {
+      "2023-03": [
+       "90.0460",
+       "89.96",
+       "89.9632"
+      ],
+      "2023-10": [
+       "89.7449",
+       "89.85",
+       "89.8494"
+      ],
+      "2024-03": [
+       "19.2838",
+       "19.26",
+       "19.2590"
+      ],
+      "2024-10": [
+       "69.4187",
+       "69.41",
+       "69.4076"
+      ],
+      "2025-03": [
+       "52.5977",
+       "52.53",
+       "52.5316"
+      ],
+      "2025-10": [
+       "76.4659",
+       "76.5",
+       "76.4997"
+      ],
+      "2026-03": [
+       "40.8566",
+       "40.8",
+       "40.8019"
+      ],
+      "2026-10": [
+       "168.8541",
+       "168.93",
+       "168.9306"
+      ]
+     },
+     "not explained": []
+    }
+   },
+   "published again": [
+    "marginalpdbc_20251030.3",
+    "marginalpdbc_20251127.2"
+   ],
+   "periods": {
+    "hours": [
+     23,
+     24,
+     25
+    ],
+    "quarter hours": [
+     92,
+     96,
+     100
+    ]
+   }
+  },
+  "omip": {
+   "day": "2025-10-03",
+   "compared": [
+    "PTEL BASE",
+    "PTEL PEAK",
+    "SPEL BASE",
+    "SPEL PEAK",
+    "SPEL SOLAR"
+   ],
+   "differ": {}
+  }
+ }
+}

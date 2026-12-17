@@ -44,7 +44,7 @@ EEX_EUROPE.mon_sun_peak(march).hours  # 372, every day of the month
 OMIP_IBERIA.peak(march).hours  # 276, the 23 weekdays
 ```
 
-Otherwise OMIP's hours are EEX's, because Spain keeps German time. OMIP's Portuguese futures keep Spanish time too, so their day starts at 23:00 in Lisbon. OMIP settles its futures on the day-ahead prices that OMIE publishes for each country, and [our averages of those match OMIE's](https://github.com/a115/commodities/blob/main/CHECKS.md#iberia).
+Otherwise OMIP's hours are EEX's, because Spain keeps German time. OMIP's Portuguese futures keep Spanish time too, so their day starts at 23:00 in Lisbon. OMIP settles its futures on the day-ahead prices that OMIE publishes for each country, and [our daily averages of those match OMIE's](https://github.com/a115/commodities/blob/main/CHECKS.md#iberia).
 
 There are also `days`, `week`, `quarter`, `summer`, `winter` and `year`. For any other hours, use `block`:
 
