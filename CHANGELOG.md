@@ -2,6 +2,13 @@
 
 ## 0.9.0, not yet released
 
+Business days, in `commodities.calendars`:
+
+- `TARGET`, `SPAIN_NATIONAL`, `MADRID` and `ENGLAND_AND_WALES`, each from its official source, for the years in the README. A day outside those years is refused, even for TARGET, whose rule has no end.
+- `is_business_day`, `add_business_days` (forwards or back), `count_business_days` (the end counts, the start doesn't) and `adjust`, with following, modified following, preceding, modified preceding and unadjusted.
+- `MADRID & TARGET` is a business day only when both are. `Calendar` takes your own contract's holidays and the years they cover.
+- `cases/calendars.json` has hand-worked cases and input that must be refused. `tools/check_calendars.py` compares the calendars with gov.uk's list and with Spain's official ones, and `observations/calendars.json` has what they published.
+
 What a solar or wind farm earned, and what its PPA pays:
 
 - `capture_price` is the average price that a farm's output was worth: each period's price, weighted by what it generated. `capture_rate` is that as a share of the average price. `volume_weighted_price` does the same with any volumes. Prices and volumes can be floats or `Decimal`, as for `average_price`, and generation can be in quarter hours when prices are hourly. A period with no price or no volume, one given twice, a price or volume that starts part of the way through a period, generation below zero, and a farm that generated nothing are refused.

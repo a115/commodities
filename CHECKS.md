@@ -18,8 +18,12 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
 | Capture price | The arithmetic of Germany's monthly market value for solar | [EEG 2023, Anlage 1](https://www.gesetze-im-internet.de/eeg_2014/anlage_1.html), 3.3.2 and 3.3.4 for the value, 5.1 for the solar extrapolation, 5.2 for its publication; [§ 100 (43) and (44)](https://www.gesetze-im-internet.de/eeg_2014/__100.html) for hours until the auction moved to quarter hours. Read on 17 December 2026 |
+| TARGET business days | 2019 to 2029. The rule has no end; we cover the years whose Easter dates a published list confirms | [Guideline (EU) 2022/912 of the ECB](http://publications.europa.eu/resource/celex/32022O0912) (ECB/2022/8), Annex I, Appendix V, point 2, read on 17 December 2026; the same rule for TARGET2 in [Guideline ECB/2007/2](http://publications.europa.eu/resource/celex/32007O0002), Appendix V |
+| Holidays everywhere in Spain | 2019 to 2027, each the list for its year | The yearly resolution of the Dirección General de Trabajo in the BOE: [2019](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2018-14369), [2020](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2019-14552), [2021](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2020-13343), [2022](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2021-17113), [2023](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2022-16755), [2024](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2023-22014), [2025](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-21316), [2026](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-21667), [2027](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21254) (Resolución de 8 de octubre de 2026), all read on 17 December 2026 |
+| Holidays in the city of Madrid | 2019 to 2027 | The same BOE lists, the column of the Comunidad de Madrid; the city's two local days from the BOCM's yearly list of local holidays: [2019](https://www.bocm.es/boletin/CM_Orden_BOCM/2018/12/20/BOCM-20181220-15.PDF), [2020](https://www.bocm.es/boletin/CM_Orden_BOCM/2019/12/19/BOCM-20191219-15.PDF), [2021](https://www.bocm.es/boletin/CM_Orden_BOCM/2020/12/22/BOCM-20201222-16.PDF), [2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2021/12/20/BOCM-20211220-20.PDF), [2023](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/12/21/BOCM-20221221-29.PDF), [2024](https://www.bocm.es/boletin/CM_Orden_BOCM/2023/12/15/BOCM-20231215-27.PDF), [2025](https://www.bocm.es/boletin/CM_Orden_BOCM/2024/12/13/BOCM-20241213-23.PDF), [2026](https://www.bocm.es/boletin/CM_Orden_BOCM/2025/12/12/BOCM-20251212-34.PDF), [2027](https://www.bocm.es/boletin/CM_Orden_BOCM/2026/12/14/BOCM-20261214-29.PDF), read on 17 December 2026 |
+| Bank holidays in England and Wales | 2021 to 2029 | [gov.uk/bank-holidays.json](https://www.gov.uk/bank-holidays.json), read on 17 December 2026 |
 
-Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average and capture prices, fixed-for-floating settlement, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average and capture prices, fixed-for-floating settlement, business days, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
 ## Contract hours
 
@@ -49,6 +53,25 @@ We have not compared off-peak hours or British peak hours with published figures
 - Weeks are numbered by ISO 8601. The exchanges' rules say Monday to Sunday, not how to number them.
 
 To repeat it: `uv run python tools/check_delivery.py`, and `uv run python tools/check_eex_prices.py` for EEX's final prices. [`checks/power_delivery.json`](checks/power_delivery.json) and [`checks/eex_final_prices.json`](checks/eex_final_prices.json) have the results.
+
+## Business days
+
+**England and Wales.** We compared all 75 bank holidays on gov.uk's list, from 2021 to 2029, with their names. All match. A test also works the list out from the usual rules, with another method for Easter. It differs only where a proclamation changed a year: the Platinum Jubilee and the spring bank holiday moved to 2 and 3 June 2022, the state funeral on 19 September 2022 and the coronation on 8 May 2023.
+
+**Spain.** Each October the Dirección General de Trabajo publishes the next year's holidays in the BOE, with a column for each of the 17 autonomous communities and for Ceuta and Melilla. `SPAIN_NATIONAL` is the days marked in all 19: 77 from 2019 to 2027, all as published. Some national days fall on a Sunday, and each community decides whether to move them, so the Monday after is not in `SPAIN_NATIONAL` unless every one did. Holy Thursday is not either: Catalonia doesn't keep it. We left out 2018, whose list was corrected twice.
+
+**Madrid.** `MADRID` is the Comunidad de Madrid's column of the same lists, with the city's two local days. Those are set each December by the Comunidad's Dirección General de Trabajo, in the BOCM. All 126 days, 2019 to 2027, are as published. We also read the eight later BOCM changes and corrections to those local lists: none names the city of Madrid. Every year has 14, which is the most that Spanish law allows, two of them local (Estatuto de los Trabajadores, article 37.2).
+
+**TARGET.** The ECB's rule gives the days; we work out Easter. Our Good Friday and Easter Monday are the days that Spain's lists call Viernes Santo and Lunes de Pascua, and that gov.uk calls Good Friday and Easter Monday, in every year from 2019 to 2029. A test checks them with a second method too. The rule would give any year, but we refuse a year that no published list confirms.
+
+**What to watch for**
+
+- A contract that names Madrid may mean the city, the Comunidad, or Spain. The city has four to six more weekday holidays a year than Spain as a whole, up to two of them its own.
+- A new holiday can be added by proclamation in Britain, as in 2022 and 2023, or by a correction in Spain. Lists published later than 17 December 2026 are not in this version.
+- TARGET closes for settlement on those six days. Some payment systems and banks close on others too.
+- Exchange trading calendars are a different thing, and are not covered.
+
+To repeat it: `uv run python tools/check_calendars.py`. [`checks/calendars.json`](checks/calendars.json) has the results. The BOCM's text versions leave out the table of local holidays before 2022, so for 2019 to 2021 it reads the PDF with `pdftotext`.
 
 ## Average prices
 
