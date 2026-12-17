@@ -22,7 +22,7 @@ How many hours a power contract covers. `delivery` has the answers, and `deliver
 
 | Field | What it is |
 |---|---|
-| `contract` | `EEX Europe` and `EEX Germany`, which are the same: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time |
+| `contract` | `EEX Europe` and `EEX Germany`, which are the same: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time. `OMIP Iberia`: days from 00:00 to 24:00 and peak from 08:00 to 20:00, Spanish time, for Spain and for Portugal |
 | `shape` | `base`; `peak`, Monday to Friday; `mon_sun_peak`, the same hours every day; `offpeak`, which is base without peak; `block` with its first and last hour by the local clock; or `efa_block` with its number |
 | `days` | `month`, `quarter`, `week` or `weekend`, with the year and the number; `summer`, `winter` or `year`, with the year; `days` or `weekdays`, from one date to another; or `list`, with each date. Weeks are numbered by ISO 8601. Summer starts in April, winter in October |
 | `hours`, `mw`, `mwh` | The hours, and the energy at that rate |
@@ -40,8 +40,35 @@ The average price of a delivery, and the price of one that others add up to. A d
 | `average_refused` | the same | an error |
 | `implied` | `target`, and `known`: other deliveries with their prices | `price` |
 | `implied_refused` | the same | an error |
+| `weighted` | `rule`, `delivery`, `minutes`, `prices`, and `volumes` (when each period starts, and its volume in MWh). With `volume_minutes`, each volume lasts that long, a part of a price's period | `answer`, from `rule`: `volume_weighted_price` and `capture_price` give the volume-weighted price, and `capture_rate` gives it as a share of the average price: 0.5 is half |
+| `weighted_refused` | the same | an error |
 
 An answer with more than 28 significant digits is rounded to 28, and a half goes to the even digit (Python's `ROUND_HALF_EVEN`). Compare as many as your system keeps.
+
+## cases/power_settlement.json
+
+What a fixed-for-floating swap pays, as a virtual power purchase agreement does: in each period, the volume times the strike less the market price. Above zero, the side that pays the fixed price pays the generator. A delivery is as in `cases/power_delivery.json`.
+
+| List | Given | Expect |
+|---|---|---|
+| `fixed_for_floating` | `delivery`, `minutes`, `prices`, `volumes` in MWh, and `strike`: one price for every period, or when each period starts and its strike | `periods`, the amount for each period of the delivery in order, and `total` |
+| `fixed_for_floating_refused` | the same | an error |
+
+The amounts are exact. Rounding them to the penny is up to the contract.
+
+## cases/calendars.json
+
+Business days. `calendar` is a list of names: `TARGET`, `Spain` (holidays everywhere in Spain), `Madrid` or `England and Wales`. With more than one, a day is a business day only if it is one in all of them. A few cases give their own calendar instead: its `holidays`, and the `first` and `last` years it covers.
+
+| List | Given | Expect |
+|---|---|---|
+| `is_business_day` | `day` | `business_day`, true or false |
+| `add_business_days` | `day` and `business_days`, below zero to count back | `answer`. The day itself never counts |
+| `count_business_days` | `start` and `end` | `business_days` after `start`, up to and including `end` |
+| `adjust` | `day` | the day for each convention it lists: `following`, `modified following`, `preceding`, `modified preceding` and `unadjusted` |
+| `holidays` | `year` | every holiday in it, weekends included |
+| `refused` | `call`, one of the above, and what it is given | an error |
+| `calendar_refused` | `holidays`, `first` and `last` | an error: a calendar that can't be made |
 
 ## cases/gb.json
 
@@ -90,6 +117,10 @@ An action's `volume` is above zero if the grid operator bought and below if it s
 
 Published times on the two days in 2026 when the clocks changed: every quarter hour of Germany's day-ahead auction, and the EFA blocks in which NESO bought frequency response. Keep the `attribution` line of each if you copy them.
 
+## observations/omie.json
+
+OMIE's day-ahead prices for four days in 2025, file by file as it published them, with Portugal's price and then Spain's after the number of each period. They are in hours to 30 September and in quarter hours from 1 October, and two of the days are clock changes. Each day has the average that OMIE published for each country, and `first_period_starts`, which is 00:00 in Spain in UTC. Keep the `attribution` line if you copy them.
+
 ## observations/gb_system_price.json
 
 What Elexon published, with its own field names and figures. Use it to check a system price one step at a time. Its terms allow you to copy it if you keep the `attribution` line.
@@ -100,6 +131,10 @@ What Elexon published, with its own field names and figures. Use it to check a s
 | `known_differences` | One where it isn't: three instructions that come to exactly 0.1 MWh. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) explains |
 
 `stack` is the list of actions. `dmatAdjustedVolume`, `arbitrageAdjustedVolume`, `nivAdjustedVolume` and `parAdjustedVolume` are what was left of each one after small actions, arbitrage, netting and the last MWh. Elexon leaves one empty once an earlier step has removed the action. Here the numbers are numbers, not text, so read them as decimals if your language lets you. Some are rounded in the 18th place, which matters at the 0.1 MWh limit. The same page says how we read them.
+
+## observations/calendars.json
+
+What gov.uk, the BOE and the BOCM published, as `[date, name]`. `england_and_wales` has every bank holiday on gov.uk's list. `spain` has, for each year, the BOE and BOCM lists read; `national`, the days marked for every region; `madrid`, the city of Madrid's; and `easter`, the days the BOE lists call Viernes Santo and Lunes de Pascua, in any region. Keep the `attribution` lines if you copy them.
 
 ## vectors/power_delivery_hours.csv
 

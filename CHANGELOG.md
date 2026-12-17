@@ -1,5 +1,29 @@
 # Changes
 
+## 0.9.0, not yet released
+
+Business days, in `commodities.calendars`:
+
+- `TARGET`, `SPAIN_NATIONAL`, `MADRID` and `ENGLAND_AND_WALES`, each from its official source, for the years in the README. A day outside those years is refused, even for TARGET, whose rule has no end.
+- `is_business_day`, `add_business_days` (forwards or back), `count_business_days` (the end counts, the start doesn't) and `adjust`, with following, modified following, preceding, modified preceding and unadjusted.
+- `MADRID & TARGET` is a business day only when both are. `Calendar` takes your own contract's holidays and the years they cover.
+- `cases/calendars.json` has hand-worked cases and input that must be refused. `tools/check_calendars.py` compares the calendars with gov.uk's list and with Spain's official ones, and `observations/calendars.json` has what they published.
+
+What a solar or wind farm earned, and what its PPA pays:
+
+- `capture_price` is the average price that a farm's output was worth: each period's price, weighted by what it generated. `capture_rate` is that as a share of the average price. `volume_weighted_price` does the same with any volumes. Prices and volumes can be floats or `Decimal`, as for `average_price`, and generation can be in quarter hours when prices are hourly. A period with no price or no volume, one given twice, a price or volume that starts part of the way through a period, generation below zero, and a farm that generated nothing are refused.
+- `fixed_for_floating`, in `commodities.power.settlement`, is what a fixed-for-floating swap or a virtual PPA pays in each period: the volume times the strike less the market price. Above zero, the side that pays the fixed price pays the generator. The strike can be different in each period. Money is `Decimal`, worked out exactly and rounded once, to 28 significant digits, like every other amount in the library. The total is rounded on its own, so if amounts ever need more than 28 digits, the periods can differ from the total in the last one. Rules for prices below zero, floors, caps and curtailment are the contract's, and are left to you: the README shows how.
+- We reproduced Germany's monthly market value for solar from the grid operators' own inputs, for every month from January 2015 to November 2026, including the corrected May 2026. `CHECKS.md` has the results.
+- `cases/power_prices.json` has hand-worked cases for the three new prices, and `cases/power_settlement.json` for the swap.
+
+Spanish and Portuguese power:
+
+- `OMIP_IBERIA` has the hours of OMIP's futures for Spain and Portugal: base from 00:00 to 24:00, and peak from 08:00 to 20:00 from Monday to Friday, both in Spanish time, for Portugal too. EEX's Spanish peak runs from Monday to Sunday, so in March 2027 the two peaks are 276 and 372 hours.
+- `tools/check_omie.py` compares our averages with those that OMIE, the Iberian day-ahead market, publishes for Spain and for Portugal. All 676 daily averages match to the cent, from March 2023 to November 2026, in hours and in quarter hours, including every clock change. OMIE's monthly average is not the same thing in a month when the clocks change: it averages the days, so a day of 23 or 25 hours counts as much as any other. `CHECKS.md` explains, and has OMIP's indices for one day, which also match.
+- `cases/power_delivery.json` and `cases/power_prices.json` have hand-worked cases for OMIP, and `observations/omie.json` has OMIE's prices for four days, as published.
+
+OMIP's solar futures are not covered: their hours are weighted by a table, so they are not a `Delivery`. Nothing has changed in existing functions.
+
 ## 0.8.0, 16 December 2026
 
 Power contracts across Europe, and prices straight from pandas:

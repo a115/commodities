@@ -9,6 +9,7 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | Rule | Covers | Source |
 |---|---|---|
 | EEX contract hours | The hours in force on 20 November 2026 | [EEX Benchmark Statements 20a](https://www.eex.com/fileadmin/EEX/Downloads/Trading/Benchmark/20260902_Benchmark_Statements_020a.pdf), 2 September 2026, section 3; [EEX Contract Specifications 0106a](https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf), 1.1.3, 1.1.5, 1.1.7 and 2.2.1.2 |
+| OMIP contract hours | The MIBEL futures for Spain and Portugal. Read on 17 December 2026 | [OMIP Technical Specifications](https://www.omip.pt/system/files/2026-10/technical-specifications.zip) of the MIBEL SPEL Peak Load Financial Futures, 19 April 2021, and Base Load, 12 July 2022, "Delivery Period" and "Spot Reference Price"; [OMIP Notice 06/2006](https://www.omip.pt/system/files/2025-09/notices-power-gas-en_0.zip), 1 October 2025, paragraphs 1 to 7. The Portuguese originals, which prevail, say the same |
 | British contract hours | The contracts by calendar month. Read on 14 December 2026 | [ICE Futures Europe, Section W](https://www.ice.com/publicdocs/contractregs/33_SECTION_W.pdf), "Delivery Day", "Month Contract" and "Quarter Contract"; the specifications of [base](https://www.ice.com/products/20788778) and [peak](https://www.ice.com/products/20799523) |
 | EFA blocks and the British weekend | | Platts' power methodology, in [a 2008 paper to the European regulators](https://www.esma.europa.eu/sites/default/files/Platts_1.pdf). We could not read the current edition |
 | Settlement days and periods | Any date. Future ones follow today's clock-change law | [BSC Section X](https://bscdocs.elexon.co.uk/bsc/bsc-section-x-2-technical-glossary), Annex X-1 and Annex X-2 paragraph 4.3 |
@@ -17,8 +18,13 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | System price | Days from 1 November 2018. Section T as in force from 29 October 2026, with the size limits of each earlier day | Section T, paragraphs 4.4 and 4.7.1 and Annex T-1; Elexon's [Imbalance Pricing Guidance](https://bscdocs.elexon.co.uk/guidance-notes/imbalance-pricing-guidance) for the size limits |
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
+| Capture price | The arithmetic of Germany's monthly market value for solar | [EEG 2023, Anlage 1](https://www.gesetze-im-internet.de/eeg_2014/anlage_1.html), 3.3.2 and 3.3.4 for the value, 5.1 for the solar extrapolation, 5.2 for its publication; [§ 100 (43) and (44)](https://www.gesetze-im-internet.de/eeg_2014/__100.html) for hours until the auction moved to quarter hours. Read on 17 December 2026 |
+| TARGET business days | 2019 to 2029. The rule has no end; we cover the years whose Easter dates a published list confirms | [Guideline (EU) 2022/912 of the ECB](http://publications.europa.eu/resource/celex/32022O0912) (ECB/2022/8), Annex I, Appendix V, point 2, read on 17 December 2026; the same rule for TARGET2 in [Guideline ECB/2007/2](http://publications.europa.eu/resource/celex/32007O0002), Appendix V |
+| Holidays everywhere in Spain | 2019 to 2027, each the list for its year | The yearly resolution of the Dirección General de Trabajo in the BOE: [2019](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2018-14369), [2020](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2019-14552), [2021](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2020-13343), [2022](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2021-17113), [2023](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2022-16755), [2024](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2023-22014), [2025](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2024-21316), [2026](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-21667), [2027](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21254) (Resolución de 8 de octubre de 2026), all read on 17 December 2026 |
+| Holidays in the city of Madrid | 2019 to 2027 | The same BOE lists, the column of the Comunidad de Madrid; the city's two local days from the BOCM's yearly list of local holidays: [2019](https://www.bocm.es/boletin/CM_Orden_BOCM/2018/12/20/BOCM-20181220-15.PDF), [2020](https://www.bocm.es/boletin/CM_Orden_BOCM/2019/12/19/BOCM-20191219-15.PDF), [2021](https://www.bocm.es/boletin/CM_Orden_BOCM/2020/12/22/BOCM-20201222-16.PDF), [2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2021/12/20/BOCM-20211220-20.PDF), [2023](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/12/21/BOCM-20221221-29.PDF), [2024](https://www.bocm.es/boletin/CM_Orden_BOCM/2023/12/15/BOCM-20231215-27.PDF), [2025](https://www.bocm.es/boletin/CM_Orden_BOCM/2024/12/13/BOCM-20241213-23.PDF), [2026](https://www.bocm.es/boletin/CM_Orden_BOCM/2025/12/12/BOCM-20251212-34.PDF), [2027](https://www.bocm.es/boletin/CM_Orden_BOCM/2026/12/14/BOCM-20261214-29.PDF), read on 17 December 2026 |
+| Bank holidays in England and Wales | 2021 to 2029 | [gov.uk/bank-holidays.json](https://www.gov.uk/bank-holidays.json), read on 17 December 2026 |
 
-Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average prices, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average and capture prices, fixed-for-floating settlement, business days, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
 ## Contract hours
 
@@ -49,6 +55,25 @@ We have not compared off-peak hours or British peak hours with published figures
 
 To repeat it: `uv run python tools/check_delivery.py`, and `uv run python tools/check_eex_prices.py` for EEX's final prices. [`checks/power_delivery.json`](checks/power_delivery.json) and [`checks/eex_final_prices.json`](checks/eex_final_prices.json) have the results.
 
+## Business days
+
+**England and Wales.** We compared all 75 bank holidays on gov.uk's list, from 2021 to 2029, with their names. All match. A test also works the list out from the usual rules, with another method for Easter. It differs only where a proclamation changed a year: the Platinum Jubilee and the spring bank holiday moved to 2 and 3 June 2022, the state funeral on 19 September 2022 and the coronation on 8 May 2023.
+
+**Spain.** Each October the Dirección General de Trabajo publishes the next year's holidays in the BOE, with a column for each of the 17 autonomous communities and for Ceuta and Melilla. `SPAIN_NATIONAL` is the days marked in all 19: 77 from 2019 to 2027, all as published. Some national days fall on a Sunday, and each community decides whether to move them, so the Monday after is not in `SPAIN_NATIONAL` unless every one did. Holy Thursday is not either: Catalonia doesn't keep it. We left out 2018, whose list was corrected twice.
+
+**Madrid.** `MADRID` is the Comunidad de Madrid's column of the same lists, with the city's two local days. Those are set each December by the Comunidad's Dirección General de Trabajo, in the BOCM. All 126 days, 2019 to 2027, are as published. We also read the eight later BOCM changes and corrections to those local lists: none names the city of Madrid. Every year has 14, which is the most that Spanish law allows, two of them local (Estatuto de los Trabajadores, article 37.2).
+
+**TARGET.** The ECB's rule gives the days; we work out Easter. Our Good Friday and Easter Monday are the days that Spain's lists call Viernes Santo and Lunes de Pascua, and that gov.uk calls Good Friday and Easter Monday, in every year from 2019 to 2029. A test checks them with a second method too. The rule would give any year, but we refuse a year that no published list confirms.
+
+**What to watch for**
+
+- A contract that names Madrid may mean the city, the Comunidad, or Spain. The city has four to six more weekday holidays a year than Spain as a whole, up to two of them its own.
+- A new holiday can be added by proclamation in Britain, as in 2022 and 2023, or by a correction in Spain. Lists published later than 17 December 2026 are not in this version.
+- TARGET closes for settlement on those six days. Some payment systems and banks close on others too.
+- Exchange trading calendars are a different thing, and are not covered.
+
+To repeat it: `uv run python tools/check_calendars.py`. [`checks/calendars.json`](checks/calendars.json) has the results. The BOCM's text versions leave out the table of local holidays before 2022, so for 2019 to 2021 it reads the PDF with `pdftotext`.
+
 ## Average prices
 
 Germany's regulator, the Bundesnetzagentur, publishes the day-ahead price of every hour, and of every quarter hour since they began on 1 October 2025. It also publishes its own average for each day, month and year. We averaged the prices and compared: 2,903 days, 94 months and 7 years, from 1 January 2019 to 13 December 2026. All match to the cent, which is as far as it prints them.
@@ -64,6 +89,57 @@ These averages are all base. For peak, see EEX's final prices above. We found no
 Implied prices have no published figures to compare with. They rest on the hand-worked cases, on 2025, and on two tests. One averages random prices all at once, then in parts, and must get the same answer. The other tries every way of giving up to three deliveries within three hours: `implied_price` must give the true price or refuse.
 
 To repeat it: `uv run python tools/check_prices.py`. [`checks/power_prices.json`](checks/power_prices.json) has the results.
+
+## Capture prices
+
+Germany pays wind and solar farms a premium on top of what they sell their power for, and works it out from a market value for each month. The four grid operators publish it on [netztransparenz.de](https://www.netztransparenz.de/de-de/Erneuerbare-Energien-und-Umlagen/EEG/Transparenzanforderungen/Marktpr%C3%A4mie/Marktwert%C3%BCbersicht). For solar, the law says how it is worked out: each quarter hour's day-ahead price, weighted by how much solar power was generated in Germany in that quarter hour, according to the grid operators' online extrapolation. That is a capture price. Until the auction moved to quarter hours on 1 October 2025, it was each hour.
+
+They publish the inputs too: the spot price, and the extrapolation in two versions. The provisional one comes out as the month goes. For the market value they check it again, and then publish a quality-assured one with the value. We used the quality-assured one, and downloaded the inputs and the values on the same day, so they are the same revision.
+
+We compared every month from January 2015, when the method of EEG 2014 began, to November 2026: 143 months. Our capture price matches their market value for solar to the three decimals of a cent per kWh that they publish, in all 143. The plain average of the same prices matches their monthly spot price in all 143 as well. Until 2020 that was EPEX Spot's average, and since 2021 it has been the spot price defined in the EEG. Both match.
+
+**May 2026 was corrected.** Because of an error in the extrapolation for 1 May 2026, they changed the market value for solar for May from 3.163 to 3.296 ct/kWh, and nothing else. Ours is 3.296, from the corrected extrapolation they publish now. They no longer offer the provisional one for May, so we could not show where 3.163 came from.
+
+**May 2015 has generation below zero.** Their extrapolation has -250 MW in one hour on each of 21 and 22 May 2015, at 04:00 in Germany, both in 50Hertz's part. `capture_price` refuses generation below zero, so the script counts those two hours as zero, and lists them. That gives 2.51093 ct/kWh. Counting them as they are gives 2.51094. Both round to their 2.511.
+
+We have not compared wind. Its market values are worked out the same way, from other extrapolations.
+
+The repository has none of their inputs, and of their values only the three above: the two in the correction notice, and 2.511. It has how ours compared. The site's terms say that copying its contents needs the grid operators' written permission, so the script downloads the inputs each time it runs, and keeps none. For the same reason there is nothing in `observations/` for this: the hand-worked cases and the planted mistakes are what the tests use.
+
+Fixed-for-floating settlement has no published figures to compare with. It rests on its hand-worked cases, and on a test that what the market paid plus what the swap paid always comes to the strike times the volume, to the last digit.
+
+To repeat it: `uv run python tools/check_market_value.py`. It takes about two minutes, with a pause between requests. [`checks/market_value.json`](checks/market_value.json) has the results.
+
+## Iberia
+
+**OMIP's hours.** OMIP's specifications give base as 00:00 to 24:00 and peak as 08:00 to 20:00 "of every week day, from Monday to Friday", in Central European time, for Spain and for Portugal alike. Its Notice 06/2006, which defines the indices that the futures settle on, says the same, and that public holidays from Monday to Friday count. Central European time here is the clock in Spain, summer time included: OMIP's own table gives 23 hours to the Sunday in March when the clocks change, and 25 to the one in October. OMIP moved to Central European time on 13 May 2016, so `OMIP_IBERIA` is for contracts since then. It doesn't refuse earlier dates: it gives them today's hours, which are not the ones OMIP used before.
+
+Those are EEX's hours too, because Spain and Germany have changed their clocks together since 1980. A test checks every year from 1980 to 2031. What differs is EEX's Spanish peak, which runs from Monday to Sunday: 372 hours in March 2027 against OMIP's 276.
+
+**OMIE's daily averages.** OMIE runs the Iberian day-ahead market, and publishes a file of prices for each day, with Spain and Portugal side by side, and the average of each day for each country. The prices were hourly until 30 September 2025. From 1 October 2025 they are in quarter hours, as [OMIE's press release of that day](https://www.omie.es/sites/default/files/2025-10/2501001_go_live_mtu15_md_en_vf.pdf) says. We averaged 11 months from March 2023 to November 2026 with `OMIP_IBERIA.base`, 338 days for each country, and compared them with OMIE's. All 676 match to the cent, which is as far as it prints them. They include:
+
+- 30 September 2025, the last day in hours, and 1 October 2025, the first in quarter hours;
+- every day the clocks changed from March 2023 to October 2026: 23 hours in March 2023, 2024 and 2025, 92 quarter hours in March 2026, 25 hours in October 2023 and 2024, and 100 quarter hours in October 2025 and 2026;
+- days when Spain and Portugal had different prices, such as 30 March 2025: €3.03 in Spain and €3.44 in Portugal.
+
+OMIE published two of these days again, 30 October and 27 November 2025, and we used the latest file of each.
+
+**OMIE's monthly averages.** OMIE's page says that each is "the arithmetic average price of the hourly marginal prices of that month", which is what `average_price` works out. In a month when the clocks don't change, the two agree: all 3 that we compared match, for both countries. But in the 8 months when they do, the figure OMIE publishes is the average of the days' averages, in which a day of 23 or 25 hours counts as much as any other. Ours is the average of every hour, so all 16 of those figures differ, by up to 11 cents: €41.77 in Spain for March 2026 against OMIE's €41.71. The average of the days gives OMIE's figure in all 16. We found nothing from OMIE that describes it that way.
+
+Futures don't settle on that monthly figure. OMIP settles every hour of the month against that day's index, so each hour counts the same. EEX's final price for Spanish base in March 2026 is our €41.77, not OMIE's €41.71 (see [EEX's final prices](#contract-hours)). For 100 MW of base in that month, 74,300 MWh, the six cents come to €4,458. A contract that names OMIE's monthly figure settles on that figure, and is right to. The mistake is to take it for the average of every hour.
+
+No month mixes hours and quarter hours: the change came on 1 October. OMIE publishes no yearly average that we found, and 2025 is the year that would mix them. For how the library puts the two together, see Germany's 2025 under [average prices](#average-prices).
+
+**OMIP's indices.** OMIP publishes its indices every day, but asks anyone who collects them automatically to subscribe to a paid service. So we compared only the example files that it links from that service's page, for 3 October 2025. From OMIE's quarter hours of that day, our base and peak for Spain and for Portugal match OMIP's four indices to the cent. OMIP's terms don't let us publish its figures, so they are not in the repository.
+
+**What to watch for**
+
+- OMIP's Portuguese futures keep Spanish time, so their day starts at 23:00 in Lisbon. If you key Portuguese prices by the Portuguese clock, every one is an hour out. If your prices stop where the delivery does, `average_price` refuses them, because the first hour then has no price. A longer series shifted by an hour passes: the library can't tell which clock your data provider used.
+- OMIP's peak specification lists contracts for each day from Monday to Sunday, and for weekends, though its delivery period has no hours at a weekend. We follow the delivery period: a weekend has no peak hours.
+- OMIP publishes a Portuguese peak index but lists no Portuguese peak future. `peak` still gives the hours.
+- OMIP's solar futures are not covered. Their hours are weighted, so they are not a `Delivery`. The weights are a table in the specification, one row of hours for each month, with rows of their own for the days the clocks change. With it, our average of OMIE's prices on 3 October 2025 matches OMIP's solar index to the cent too. Read period by period, the rows for the two days the clocks change put the sun an hour earlier in October, and an hour later in March, than on the days either side. We had no index for those days to check them against.
+
+To repeat it: `uv run python tools/check_omie.py`, about half an hour. [`checks/omie.json`](checks/omie.json) has the results, and [`observations/omie.json`](observations/omie.json) has OMIE's prices for four of the days, as published, which a test averages without a network.
 
 ## Settlement periods
 
