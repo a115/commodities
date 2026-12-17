@@ -1,0 +1,45 @@
+{
+ "about": "What we compared our business days with. Again: uv run python tools/check_calendars.py --record",
+ "compared_on": "2026-12-17",
+ "library": "commodities 0.8.0",
+ "fields": {
+  "england_and_wales": "every bank holiday on gov.uk's list, with its name",
+  "spain_national": "the days the BOE's yearly lists mark for all 19 regions, with their names",
+  "madrid": "the days the BOE's lists mark for the Comunidad de Madrid, and the city's two in the BOCM's",
+  "target": "Good Friday and Easter Monday, as the Spanish and British lists date them",
+  "differ": "what is not the same",
+  "years_not_in_library": "years gov.uk lists that the library does not cover yet",
+  "changes_naming_madrid": "later BOCM changes to the local lists that name the city of Madrid",
+  "years_unchecked": "years of TARGET's that no published list dates Easter for"
+ },
+ "results": {
+  "england_and_wales": {
+   "first": "2021-01-01",
+   "last": "2029-12-26",
+   "holidays": 75,
+   "differ": [],
+   "years_not_in_library": []
+  },
+  "spain_national": {
+   "first": "2019-01-01",
+   "last": "2027-12-25",
+   "holidays": 77,
+   "differ": []
+  },
+  "madrid": {
+   "first": "2019-01-01",
+   "last": "2027-12-25",
+   "holidays": 126,
+   "differ": [],
+   "changes_read": 8,
+   "changes_naming_madrid": []
+  },
+  "target": {
+   "years": "2019 to 2029",
+   "good_fridays_published": 11,
+   "easter_mondays_published": 11,
+   "differ": [],
+   "years_unchecked": []
+  }
+ }
+}

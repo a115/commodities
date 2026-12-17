@@ -1,6 +1,6 @@
 # commodities
 
-Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power contract, its average price, gas days, settlement periods, and British balancing payments.
+Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power contract, its average price, what a solar farm earned and what its PPA pays, business days, gas days, settlement periods, and British balancing payments.
 
 ```
 pip install commodities
@@ -87,6 +87,60 @@ round(implied_price(offpeak, [(base, 80), (peak, 95)]), 2)  # 71.13
 
 The same function gives a quarter from its three months, or March from the quarter, January and February. The answer is arithmetic, not a market price: a quoted quarter can differ from the average of its months.
 
+## What did a solar farm earn, and what does its PPA pay?
+
+Solar farms generate most when power is cheapest, so they earn less than the average price. Give `capture_price` the prices, and what the farm generated in each period in MWh. Here are three hours of a June day in Germany, in €/MWh:
+
+```python
+import datetime as dt
+from decimal import Decimal
+
+from commodities.power.prices import capture_price, capture_rate
+from commodities.power.settlement import fixed_for_floating
+
+noon = EEX_EUROPE.block([dt.date(2027, 6, 7)], 11, 14)
+hours = [hour.start for hour in noon.split(60)]
+prices = dict(zip(hours, [100.0, 60.0, -20.0]))
+solar = dict(zip(hours, [2.0, 5.0, 8.0]))
+
+round(capture_price(noon, prices.items(), solar.items(), minutes=60), 2)  # 22.67, as the farm sold 15 MWh for €340
+round(average_price(noon, prices.items(), minutes=60), 2)  # 46.67
+round(capture_rate(noon, prices.items(), solar.items(), minutes=60), 4)  # 0.4857, the share of the average
+```
+
+`volume_weighted_price` does the same with any volumes, such as what a battery sold. Generation can be in quarter hours when the prices are hourly: pass `generation_minutes=15`. The other way round is refused, because an hour of generation can't be shared among four prices without a guess. So is a period with no price or no generation, generation below zero, and a farm that generated nothing. A capture rate needs an average price above zero.
+
+In a virtual power purchase agreement (PPA), the farm sells its power in the market, and the buyer pays it the difference between an agreed price, the strike, and the market price. Here the buyer pays for what the farm generates, at a strike of €50. Money is `Decimal`:
+
+```python
+strike = Decimal(50)
+market = {hour: Decimal(price) for hour, price in zip(hours, [100, 60, -20])}
+generated = {hour: Decimal(mwh) for hour, mwh in zip(hours, [2, 5, 8])}
+
+paid = fixed_for_floating(noon, market.items(), generated.items(), strike=strike, minutes=60)
+[amount for _, amount in paid.periods]  # [Decimal('-100'), Decimal('-50'), Decimal('560')]
+paid.total  # Decimal('410')
+```
+
+Above zero, the buyer pays the farm. In the first two hours the price was above the strike, so the farm paid the buyer. With the €340 from the market, the farm got €750 for 15 MWh: €50 each, the strike.
+
+A baseload PPA has the same volume in every hour, here 5 MW. The strike can also be different in each period: pass a list of when each one starts, and its strike.
+
+```python
+noon.mwh(Decimal(5))  # Decimal('15')
+baseload = {hour: Decimal(5) for hour in hours}
+fixed_for_floating(noon, market.items(), baseload.items(), strike=strike, minutes=60).total  # Decimal('50')
+```
+
+Many PPAs pay nothing for hours when the price is below zero. The contract says what happens then, so the library leaves it to you: change the volumes first. Floors, caps, indexation and curtailment work the same way.
+
+```python
+counted = {hour: mwh if market[hour] >= 0 else Decimal(0) for hour, mwh in generated.items()}
+fixed_for_floating(noon, market.items(), counted.items(), strike=strike, minutes=60).total  # Decimal('-150')
+```
+
+Nothing is rounded to the cent, because how to round is up to the contract.
+
 ## Which settlement period is it?
 
 British electricity is settled in half hours, numbered from 1 each day. Most days have 48. The days when the clocks change have 46 and 50.
@@ -103,6 +157,42 @@ SettlementPeriod.containing(datetime(2026, 7, 1, 16, 40, tzinfo=UTC)).number  # 
 SettlementPeriod(date(2026, 10, 25), 3).start_local  # 01:00, summer time
 SettlementPeriod(date(2026, 10, 25), 5).start_local  # 01:00, winter time
 ```
+
+## Which day is 15 business days later?
+
+A payment is due 15 business days after the invoice date. Paid in euros in Madrid, a day counts only if Madrid is not on holiday and TARGET, the euro payment system, is open. Four holidays fall in the next three weeks of March 2027, so it is due on 14 April, not 8 April:
+
+```python
+from datetime import date
+from commodities.calendars import ENGLAND_AND_WALES, MADRID, TARGET
+
+madrid_euros = MADRID & TARGET
+madrid_euros.add_business_days(date(2027, 3, 18), 15)  # datetime.date(2027, 4, 14)
+madrid_euros.count_business_days(date(2027, 3, 18), date(2027, 4, 14))  # 15, counting the end but not the start
+madrid_euros.adjust(date(2027, 7, 31), "modified following")  # datetime.date(2027, 7, 30), back to July
+ENGLAND_AND_WALES.is_business_day(date(2026, 12, 28))  # False, for Boxing Day on the Saturday
+TARGET.is_business_day(date(2026, 12, 28))  # True
+```
+
+`&` combines calendars: a day is a business day only if it is one in all of them. Saturday and Sunday never are. `adjust` moves a day that isn't a business day by your contract's convention: `"following"`, `"modified following"`, `"preceding"`, `"modified preceding"` or `"unadjusted"`. Zero business days is refused, because it could mean the day itself or the next business day: use `adjust`.
+
+| Calendar | Its holidays | Years | From |
+|---|---|---|---|
+| `TARGET` | New Year's Day, Good Friday, Easter Monday, 1 May, 25 and 26 December | 2019 to 2029 | The ECB's rules for TARGET |
+| `SPAIN_NATIONAL` | Days that are holidays in every region of Spain | 2019 to 2027 | The BOE, Spain's official gazette, each October |
+| `MADRID` | The city of Madrid: the national days, the Comunidad de Madrid's and the city's own two | 2019 to 2027 | The BOE, and the Comunidad's own gazette, the BOCM |
+| `ENGLAND_AND_WALES` | Bank holidays | 2021 to 2029 | gov.uk |
+
+A date outside those years is refused. TARGET's rule has no end, but we cover only the years whose Easter we checked against a published list. A year is added when its list is published. For your own contract's holidays, give them and the years they cover:
+
+```python
+from commodities.calendars import Calendar
+
+ours = Calendar("Our contract", [date(2027, 12, 24), date(2027, 12, 31)], 2027, 2027)
+(ours & TARGET).add_business_days(date(2027, 12, 23), 1)  # datetime.date(2027, 12, 27)
+```
+
+It doesn't cover the regions of Spain other than Madrid, other towns' local holidays, or other countries. Business days are not the hours of a power contract, above, where holidays count as ordinary weekdays. Nor are they the days an exchange trades or settles: exchange calendars are not covered.
 
 ## Gas days and therms
 
@@ -148,6 +238,7 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 | British trading days and EFA blocks | 11,490 blocks in which the grid operator bought frequency response | All match |
 | Hours in EEX contracts, in 30 countries and zones | 506 final prices published by EEX, base and peak | All match to the cent |
 | Average prices | 3,004 daily, monthly and yearly averages from Germany's regulator | All match to the cent |
+| Capture prices | Germany's monthly market value for solar, January 2015 to November 2026, from the grid operators' own inputs | All 143 match, to the 0.001 ct/kWh they publish |
 | Average prices in Spain and Portugal | 676 daily averages published by OMIE, from 2023 to 2026, in hours and in quarter hours | All match to the cent |
 | | 22 monthly averages published by OMIE | 6 match. The 16 in months when the clocks changed are an average of the days, not of the hours |
 | Hours in OMIP contracts | OMIP's base and peak indices for Spain and Portugal on one day | All match to the cent |
@@ -155,10 +246,13 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 | Accepted offers and bids | Elexon's volumes for 170,609 half hours of individual units | All match to within 0.001 MWh |
 | System prices since November 2024 | Every step of Elexon's calculation for 5,040 half hours | 5,015 match at every step, and all but one match on price |
 | Balancing payments to batteries | Elexon's results for over a million half hours | All match, allowing for rounding in its files |
+| Bank holidays in England and Wales | gov.uk's 75, from 2021 to 2029 | All match |
+| Holidays in Spain and Madrid | The official lists from 2019 to 2027: 77 days everywhere in Spain, 126 in Madrid | All match |
+| TARGET's Easter | Good Friday and Easter Monday, as the Spanish and British lists date them, 2019 to 2029 | All match |
 
 We haven't compared off-peak hours, gas days or therms with published data. Those rest on examples worked out by hand from the official rules. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the differences and how to repeat the checks.
 
-The library is not certified or endorsed by Elexon, EEX, ICE, NESO, OMIE or OMIP.
+The library is not certified or endorsed by Elexon, EEX, ICE, NESO, OMIE, OMIP or the ECB.
 
 ## Test your own system
 

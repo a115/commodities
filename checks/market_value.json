@@ -1,0 +1,39 @@
+{
+ "about": "What we compared our capture price with. To repeat it: uv run python tools/check_market_value.py",
+ "compared_on": "2026-12-17",
+ "library": "commodities 0.9.0, before its release",
+ "fields": {
+  "first, last": "every month from the first to the last, in Germany: all of them since the method of EEG 2014 began",
+  "compared": "how many months",
+  "unpublished": "each month left out, because they publish its value or its inputs only in part",
+  "differ": "where our capture price, from their spot prices and their quality-assured solar extrapolation, is more than 0.0005 ct/kWh from their market value for solar (MW Solar)",
+  "average_differ": "where our average of the same prices is more than 0.0005 ct/kWh from their monthly spot price",
+  "below_zero": "months with solar generation below zero in their extrapolation, which we counted as zero, and how the value then compared",
+  "corrected": "values they corrected after publishing, as the correction notice gives them, and ours, to five decimals"
+ },
+ "results": {
+  "first": "2015-01-01",
+  "last": "2026-11-30",
+  "compared": 143,
+  "unpublished": [],
+  "differ": {},
+  "average_differ": {},
+  "below_zero": {
+   "2015-05": {
+    "counted as zero": [
+     "2015-05-21 02:00:00+00:00",
+     "2015-05-22 02:00:00+00:00"
+    ],
+    "ours": "2.51093",
+    "theirs": "2.511"
+   }
+  },
+  "corrected": {
+   "2026-05": {
+    "first published": "3.163",
+    "corrected": "3.296",
+    "ours": "3.29569"
+   }
+  }
+ }
+}
