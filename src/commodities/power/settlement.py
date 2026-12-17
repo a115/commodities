@@ -26,8 +26,8 @@ from fractions import Fraction
 
 from commodities._checks import require_decimal
 from commodities._numbers import exact, to_decimal
+from commodities.power._periods import in_periods
 from commodities.power.delivery import Delivery
-from commodities.power.prices import _in_periods
 
 __all__ = ["Settlement", "fixed_for_floating"]
 
@@ -76,10 +76,10 @@ def fixed_for_floating(
     >>> [amount for _, amount in paid.periods]
     [Decimal('-100'), Decimal('-50'), Decimal('560')]
     """
-    starts, priced = _in_periods(delivery, _decimals(prices, "price"), minutes, "price")
-    _, measured = _in_periods(delivery, _decimals(volumes, "volume"), minutes, "volume")
+    starts, priced = in_periods(delivery, _decimals(prices, "price"), minutes, "price")
+    _, measured = in_periods(delivery, _decimals(volumes, "volume"), minutes, "volume")
     if isinstance(strike, Iterable):
-        _, agreed = _in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")
+        _, agreed = in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")
     else:
         require_decimal(strike, "strike")
         agreed = dict.fromkeys(starts, strike)

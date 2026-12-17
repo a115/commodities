@@ -12,7 +12,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from commodities.power import settlement
+from commodities.power import _periods, settlement
 from commodities.power.delivery import EEX_EUROPE, EEX_GERMANY, ICE_BRITAIN, Convention
 from commodities.power.prices import capture_price
 from commodities.power.settlement import Settlement, fixed_for_floating
@@ -59,7 +59,7 @@ def test_refused(case: Any) -> None:
 
 
 # What the mistake is: the code to replace, and what to put there instead.
-FIRST_STRIKE = """_, given = _in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")
+FIRST_STRIKE = """_, given = in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")
         agreed = dict.fromkeys(given, next(iter(given.values())))"""
 AMOUNT = "_exact(measured[start]) * (_exact(agreed[start]) - _exact(priced[start]))"
 MISTAKES = {
@@ -72,10 +72,10 @@ MISTAKES = {
     ],
     "a volume below zero is allowed": [("if below := [", "if below := [] and [")],
     "the strike for each period is the first one": [
-        ('_, agreed = _in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")', FIRST_STRIKE)
+        ('_, agreed = in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")', FIRST_STRIKE)
     ],
     "the strikes are not checked": [
-        ('_, agreed = _in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")', "agreed = dict(strike)")
+        ('_, agreed = in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")', "agreed = dict(strike)")
     ],
 }
 
@@ -108,7 +108,7 @@ def test_the_rules_as_written_pass() -> None:
 
 @pytest.mark.parametrize("mistake", MISTAKES)
 def test_each_mistake_is_caught(mistake: str, planted: Callable[..., ModuleType]) -> None:
-    assert failures(planted(settlement, MISTAKES[mistake]))
+    assert failures(planted(settlement, MISTAKES[mistake], _periods))
 
 
 both = pytest.mark.parametrize("convention", [EEX_GERMANY, ICE_BRITAIN], ids=["EEX Germany", "ICE Britain"])

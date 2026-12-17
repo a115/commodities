@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+import math
 from collections.abc import Callable
 from contextlib import suppress
 from decimal import Decimal, localcontext
@@ -17,7 +18,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from commodities._numbers import to_decimal
-from commodities.power import delivery, prices
+from commodities.power import _periods, delivery, prices
 from commodities.power.delivery import (
     EEX_EUROPE,
     EEX_GERMANY,
@@ -99,7 +100,7 @@ def test_refused(work_out: Callable[..., Any], case: Any) -> None:
 
 # What the mistake is: the code to replace, and what to put there instead.
 MISSING = "if missing := [start for start in periods if start not in inside]:"
-INSIDE = "for start, price in given if _overlaps(delivery, start, start + length)}"
+INSIDE = "for start, price in given if overlaps(delivery, start, start + length)}"
 ADDS_UP = "if _together(delivery for delivery, _ in known) == target:"
 LEFT = "if _together([target, *(delivery for delivery, _ in others)]) == whole[0]:"
 MISTAKES = {
@@ -187,7 +188,7 @@ def test_the_rules_as_written_pass() -> None:
 
 @pytest.mark.parametrize("mistake", MISTAKES)
 def test_each_mistake_is_caught(mistake: str, planted: Callable[..., ModuleType]) -> None:
-    assert failures(planted(prices, MISTAKES[mistake]))
+    assert failures(planted(prices, MISTAKES[mistake], _periods))
 
 
 each = pytest.mark.parametrize(
@@ -344,6 +345,20 @@ def test_a_missing_price_in_a_pandas_column() -> None:
     for kind in ("Float64", "Int64"):
         with pytest.raises(TypeError, match="price must be a number, not NAType"):
             average_price(hours, pd.Series([80, 81, None, 82], index=index, dtype=kind).items(), minutes=60)
+
+
+def test_the_error_names_what_is_wrong() -> None:
+    """A price and a volume are given together, so the error says which of the two is not a finite number."""
+    hours = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 10)
+    starts = [dt.datetime(2027, 1, 4, 7, tzinfo=dt.UTC), dt.datetime(2027, 1, 4, 8, tzinfo=dt.UTC)]
+    good = list(zip(starts, (80.0, 81.0), strict=True))
+    bad = list(zip(starts, (80.0, math.nan), strict=True))
+    with pytest.raises(ValueError, match=r"^generation must be a finite number, not nan$"):
+        capture_price(hours, good, bad, minutes=60)
+    with pytest.raises(ValueError, match=r"^price must be a finite number, not nan$"):
+        capture_price(hours, bad, good, minutes=60)
+    with pytest.raises(ValueError, match=r"^volume must be a finite number, not inf$"):
+        volume_weighted_price(hours, good, [(starts[0], 1.0), (starts[1], math.inf)], minutes=60)
 
 
 def test_the_answer_does_not_depend_on_your_decimal_settings() -> None:
