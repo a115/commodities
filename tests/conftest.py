@@ -1,9 +1,22 @@
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from hypothesis import HealthCheck, settings
+
+# A test should fail because an answer is wrong, never because the computer was busy. So no example has a time limit.
+settings.register_profile("default", deadline=None)
+# tools/break_it.py runs the tests on many broken copies at once. There, the same examples every time, and no check of
+# how fast they are made, so that a break counts as noticed only when a test finds a wrong answer, and every run agrees.
+settings.register_profile(
+    "break_it", deadline=None, derandomize=True, database=None, suppress_health_check=[HealthCheck.too_slow]
+)
+# A longer search for what the usual run misses: HYPOTHESIS_PROFILE=explore uv run pytest
+settings.register_profile("explore", deadline=None, max_examples=2000)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
 Mistake = list[tuple[str, str]]
 

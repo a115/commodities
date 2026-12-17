@@ -42,6 +42,10 @@ Every release passes all four of these, and none stands in for another:
 | `tools/break_it.py` | The tests notice when the code is wrong in a small, likely way |
 | The scripts in `tools/` | It agrees with the figures that exchanges and regulators publish |
 
+A break counts as caught only when a test finds a wrong answer. `break_it` runs the tests with the same random examples every time and no time limits, so a test can't fail because the computer was busy and be taken for a catch. A run that times out, or a pytest that stops for any other reason, is reported apart and fails `break_it`: it is a problem with the run, not a catch. For a wider random search than the usual run, use `HYPOTHESIS_PROFILE=explore uv run pytest`.
+
+If a source such as energy-charts.info can't be reached at release time, try again. If it still can't, release, and say in the changelog which comparisons were not repeated. Never count them as passed. Run them again when the source is back.
+
 Name a rule after whoever wrote it, such as an exchange. Two contracts in one country can have different hours.
 
 Settlement money is always `Decimal`. Average prices can be floats too, and are worked out exactly either way. A time always has a timezone. If a value could mean two things, refuse it.

@@ -12,6 +12,10 @@ Some breaks change nothing that anyone could see, such as dividing by -1 instead
 `checks/unnoticed_breaks.json`, each with its reason. This fails if it finds one that is not there, or if one that is
 there has gone, or if the tests on one took over ten minutes. Then write a test, or a reason. It can't find a rule that
 nobody wrote.
+
+A break counts as noticed only when a test fails. The tests run with the `break_it` profile in `tests/conftest.py`: the
+same random examples every time, with no time limits, so a busy computer can't make a test fail and pass for a catch.
+Tests that run too long, and pytest stopping for any other reason, are listed on their own, and fail the run.
 """
 
 from __future__ import annotations
@@ -122,6 +126,7 @@ def breaks(path: Path) -> Iterator[Break]:
 
 def run_tests(copy: Path) -> int:
     env = {**os.environ, "PYTHONPATH": str(copy / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+    env["HYPOTHESIS_PROFILE"] = "break_it"  # the same examples every time, and no time limits: see tests/conftest.py
     command = [sys.executable, "-m", "pytest", *TESTS, "src", "tests"]
     try:
         return subprocess.run(command, cwd=copy, env=env, capture_output=True, timeout=600, check=False).returncode  # noqa: S603
