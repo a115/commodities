@@ -16,6 +16,14 @@ What a solar or wind farm earned, and what its PPA pays:
 - We reproduced Germany's monthly market value for solar from the grid operators' own inputs, for every month from January 2015 to November 2026, including the corrected May 2026. `CHECKS.md` has the results.
 - `cases/power_prices.json` has hand-worked cases for the three new prices, and `cases/power_settlement.json` for the swap.
 
+Spanish and Portuguese power:
+
+- `OMIP_IBERIA` has the hours of OMIP's futures for Spain and Portugal: base from 00:00 to 24:00, and peak from 08:00 to 20:00 from Monday to Friday, both in Spanish time, for Portugal too. EEX's Spanish peak runs from Monday to Sunday, so in March 2027 the two peaks are 276 and 372 hours.
+- `tools/check_omie.py` compares our averages with those that OMIE, the Iberian day-ahead market, publishes for Spain and for Portugal. All 676 daily averages match to the cent, from March 2023 to November 2026, in hours and in quarter hours, including every clock change. OMIE's monthly average is not the same thing in a month when the clocks change: it averages the days, so a day of 23 or 25 hours counts as much as any other. `CHECKS.md` explains, and has OMIP's indices for one day, which also match.
+- `cases/power_delivery.json` and `cases/power_prices.json` have hand-worked cases for OMIP, and `observations/omie.json` has OMIE's prices for four days, as published.
+
+OMIP's solar futures are not covered: their hours are weighted by a table, so they are not a `Delivery`. Nothing has changed in existing functions.
+
 ## 0.8.0, 16 December 2026
 
 Power contracts across Europe, and prices straight from pandas:

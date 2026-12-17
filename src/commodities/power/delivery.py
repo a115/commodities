@@ -9,6 +9,13 @@ contract, not to the country, so each set here is named after its exchange:
   https://www.eex.com/fileadmin/EEX/Downloads/Trading/Benchmark/20260902_Benchmark_Statements_020a.pdf
   And EEX Contract Specifications 0106a, 20 November 2026, 1.1.3, 1.1.7 and 2.2.1.2.
   https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf
+- `OMIP_IBERIA`: base is 00:00 to 24:00 every day, and peak is 08:00 to 20:00 from Monday to Friday. Both are in
+  Central European time, which is Spanish time, for the Portuguese futures too. These are OMIP's futures for Spain
+  (SPEL) and Portugal (PTEL), and OMIP settles them on the day-ahead prices of OMIE, the Iberian power exchange.
+  Source: OMIP Technical Specifications of the MIBEL SPEL Peak Load Financial Futures, 19 April 2021, and of the Base
+  Load ones, 12 July 2022, "Delivery Period"; OMIP Notice 06/2006, 1 October 2025, paragraphs 3 to 7.
+  https://www.omip.pt/system/files/2026-10/technical-specifications.zip
+  https://www.omip.pt/system/files/2025-09/notices-power-gas-en_0.zip
 - `ICE_BRITAIN`: base is 23:00 the evening before to 23:00 every day, and peak is 07:00 to 19:00 from Monday to Friday,
   in UK time. These are the UK Base and Peak Electricity Futures (Gregorian), whose months are calendar months.
   Source: ICE Futures Europe, Contract Rules, Section W, "Delivery Day" and "Month Contract".
@@ -19,7 +26,14 @@ an hour earlier. The Benchmark Statements say Central European time for every co
 settled in cash, at the price that the second one describes, so that is the one used here. `CHECKS.md` compares both
 with the prices EEX published.
 
-Public holidays make no difference: both exchanges say Monday to Friday. Other contracts in the same country can differ.
+Public holidays make no difference: every exchange here says Monday to Friday. Other contracts in the same country can
+differ, and Spain is an example. EEX's Spanish peak is every day of the week, and OMIP's is Monday to Friday:
+
+>>> EEX_EUROPE.mon_sun_peak(month(2027, 3)).hours - OMIP_IBERIA.peak(month(2027, 3)).hours  # eight weekend days
+96
+
+OMIP's hours are EEX's while Spain and Germany change their clocks together, as they have since 1980. Portugal's clock
+is an hour behind, so OMIP's Portuguese day starts at 23:00 the evening before, Portuguese time.
 
 This works out hours. It is not a list of what an exchange sells: it will give you a German winter, for example, and EEX
 lists no such future. `peak` always means Monday to Friday. EEX's Spanish peak is every day of the week, and it also
@@ -61,6 +75,7 @@ __all__ = [
     "EEX_EUROPE",
     "EEX_GERMANY",
     "ICE_BRITAIN",
+    "OMIP_IBERIA",
     "Convention",
     "Delivery",
     "Interval",
@@ -88,7 +103,7 @@ class Interval(NamedTuple):
 
 @dataclass(frozen=True, slots=True)
 class Delivery:
-    """The hours a contract covers. Get one from `EEX_EUROPE` or `ICE_BRITAIN`, or make one from your own intervals.
+    """The hours a contract covers. Get one from a `Convention`, such as `EEX_EUROPE`, or make one from intervals.
 
     - `intervals`: each unbroken stretch, in order. Base over a month is one. Peak is one for each weekday.
 
@@ -202,7 +217,7 @@ def _delivery(pieces: Iterable[tuple[dt.datetime, dt.datetime]]) -> Delivery:
 
 @dataclass(frozen=True, slots=True)
 class Convention:
-    """How one exchange counts the hours. `EEX_EUROPE` and `ICE_BRITAIN` are the two we have checked.
+    """How one exchange counts the hours. `EEX_EUROPE`, `OMIP_IBERIA` and `ICE_BRITAIN` are the ones we have checked.
 
     - `day_starts`: the hour a delivery day starts: 0, or from 12 to 23 on the day before the one it is named after.
     - `peak_hours`: when peak starts and ends, from Monday to Friday. Both must be inside one delivery day.
@@ -305,6 +320,9 @@ ICE_BRITAIN = Convention(
     "ICE UK Electricity Futures (Gregorian)", ZoneInfo("Europe/London"), day_starts=23, peak_hours=(7, 19)
 )
 """British power on ICE, by calendar month."""
+
+OMIP_IBERIA = Convention("OMIP MIBEL Power Futures", ZoneInfo("Europe/Madrid"), day_starts=0, peak_hours=(8, 20))
+"""Spanish and Portuguese power on OMIP. Both follow the Spanish clock."""
 
 
 def efa_block(on: Iterable[dt.date], number: int) -> Delivery:

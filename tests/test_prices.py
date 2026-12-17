@@ -18,12 +18,27 @@ from hypothesis import strategies as st
 
 from commodities._numbers import to_decimal
 from commodities.power import delivery, prices
-from commodities.power.delivery import EEX_EUROPE, EEX_GERMANY, ICE_BRITAIN, Convention, Delivery, Interval, month
-from commodities.power.prices import average_price, capture_price, capture_rate, implied_price, volume_weighted_price
+from commodities.power.delivery import (
+    EEX_EUROPE,
+    EEX_GERMANY,
+    ICE_BRITAIN,
+    OMIP_IBERIA,
+    Convention,
+    Delivery,
+    Interval,
+    month,
+)
+from commodities.power.prices import (
+    average_price,
+    capture_price,
+    capture_rate,
+    implied_price,
+    volume_weighted_price,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = json.loads((ROOT / "cases" / "power_prices.json").read_text(encoding="utf-8"))
-CONTRACTS = {"EEX Germany": EEX_GERMANY, "ICE Britain": ICE_BRITAIN}
+CONTRACTS = {"EEX Germany": EEX_GERMANY, "ICE Britain": ICE_BRITAIN, "OMIP Iberia": OMIP_IBERIA}
 
 
 def delivery_of(case: Any) -> Delivery:
@@ -175,11 +190,13 @@ def test_each_mistake_is_caught(mistake: str, planted: Callable[..., ModuleType]
     assert failures(planted(prices, MISTAKES[mistake]))
 
 
-both = pytest.mark.parametrize("convention", [EEX_GERMANY, ICE_BRITAIN], ids=["EEX Germany", "ICE Britain"])
+each = pytest.mark.parametrize(
+    "convention", [EEX_GERMANY, ICE_BRITAIN, OMIP_IBERIA], ids=["EEX Germany", "ICE Britain", "OMIP Iberia"]
+)
 amounts = st.decimals(-500, 4000, places=2)
 
 
-@both
+@each
 @given(data=st.data(), number=st.sampled_from([1, 3, 10]), minutes=st.sampled_from([15, 30, 60]))
 def test_the_parts_agree_with_the_whole(convention: Convention, data: st.DataObject, number: int, minutes: int) -> None:
     """Average everything at once, or each part and put them together: the same, however the hours are cut."""
@@ -198,6 +215,19 @@ def test_the_parts_agree_with_the_whole(convention: Convention, data: st.DataObj
         (offpeak, [(peak, day), (base, whole)], night),
     ):
         assert abs(implied_price(target, known) - answer) < Decimal("1e-20")
+
+
+def test_omies_published_averages() -> None:
+    """OMIE's prices for four days as it published them, in hours and in quarter hours, and its average of each."""
+    seen = json.loads((ROOT / "observations" / "omie.json").read_text(encoding="utf-8"))
+    for day, published in seen["days"].items():
+        base = OMIP_IBERIA.base([dt.date.fromisoformat(day)])
+        rows = [line.split(";") for line in published["file"][1:-1]]
+        starts = [period.start for period in base.split(published["minutes"])]
+        for zone, column in (("Spain", 5), ("Portugal", 4)):
+            given = [(start, Decimal(row[column])) for start, row in zip(starts, rows, strict=True)]
+            ours = average_price(base, given, minutes=published["minutes"])
+            assert abs(ours - Decimal(published["average"][zone])) <= Decimal("0.005")
 
 
 def test_every_way_of_giving_up_to_three_deliveries() -> None:
@@ -323,7 +353,7 @@ def test_the_answer_does_not_depend_on_your_decimal_settings() -> None:
         assert implied(case) == Decimal(case["price"])
 
 
-@both
+@each
 @given(data=st.data(), minutes=st.sampled_from([15, 30, 60]), parts=st.sampled_from([1, 2, 4]))
 def test_volumes_weigh_the_prices(convention: Convention, data: st.DataObject, minutes: int, parts: int) -> None:
     """Equal volumes give the plain average; volumes cut finer and added back up give the same price; any scale too."""
