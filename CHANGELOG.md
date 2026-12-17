@@ -1,5 +1,16 @@
 # Changes
 
+## 0.9.0, unreleased
+
+New: `commodities.calendars`, business days.
+
+- `TARGET`, `SPAIN_NATIONAL`, `MADRID` and `ENGLAND_AND_WALES`, each from its official source, for the years in the README. A day outside those years is refused, even for TARGET, whose rule has no end.
+- `is_business_day`, `add_business_days` (forwards or back), `count_business_days` (the end counts, the start doesn't) and `adjust`, with following, modified following, preceding, modified preceding and unadjusted.
+- `MADRID & TARGET` is a business day only when both are. `Calendar` takes your own contract's holidays and the years they cover.
+- `cases/calendars.json` has hand-worked cases and input that must be refused. `tools/check_calendars.py` compares the calendars with gov.uk's list and with Spain's official ones, and `observations/calendars.json` has what they published.
+
+Nothing has changed in existing functions.
+
 ## 0.8.0, 16 December 2026
 
 Power contracts across Europe, and prices straight from pandas:

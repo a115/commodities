@@ -1,6 +1,6 @@
 # commodities
 
-Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power contract, its average price, gas days, settlement periods, and British balancing payments.
+Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power contract, its average price, business days, gas days, settlement periods, and British balancing payments.
 
 ```
 pip install commodities
@@ -93,6 +93,42 @@ SettlementPeriod(date(2026, 10, 25), 3).start_local  # 01:00, summer time
 SettlementPeriod(date(2026, 10, 25), 5).start_local  # 01:00, winter time
 ```
 
+## Which day is 15 business days later?
+
+A payment is due 15 business days after the invoice date. Paid in euros in Madrid, a day counts only if Madrid is not on holiday and TARGET, the euro payment system, is open. Four holidays fall in the next three weeks of March 2027, so it is due on 14 April, not 8 April:
+
+```python
+from datetime import date
+from commodities.calendars import ENGLAND_AND_WALES, MADRID, TARGET
+
+madrid_euros = MADRID & TARGET
+madrid_euros.add_business_days(date(2027, 3, 18), 15)  # datetime.date(2027, 4, 14)
+madrid_euros.count_business_days(date(2027, 3, 18), date(2027, 4, 14))  # 15, counting the end but not the start
+madrid_euros.adjust(date(2027, 7, 31), "modified following")  # datetime.date(2027, 7, 30), back to July
+ENGLAND_AND_WALES.is_business_day(date(2026, 12, 28))  # False, for Boxing Day on the Saturday
+TARGET.is_business_day(date(2026, 12, 28))  # True
+```
+
+`&` combines calendars: a day is a business day only if it is one in all of them. Saturday and Sunday never are. `adjust` moves a day that isn't a business day by your contract's convention: `"following"`, `"modified following"`, `"preceding"`, `"modified preceding"` or `"unadjusted"`. Zero business days is refused, because it could mean the day itself or the next business day: use `adjust`.
+
+| Calendar | Its holidays | Years | From |
+|---|---|---|---|
+| `TARGET` | New Year's Day, Good Friday, Easter Monday, 1 May, 25 and 26 December | 2019 to 2029 | The ECB's rules for TARGET |
+| `SPAIN_NATIONAL` | Days that are holidays in every region of Spain | 2019 to 2027 | The BOE, Spain's official gazette, each October |
+| `MADRID` | The city of Madrid: the national days, the Comunidad de Madrid's and the city's own two | 2019 to 2027 | The BOE, and the Comunidad's own gazette, the BOCM |
+| `ENGLAND_AND_WALES` | Bank holidays | 2021 to 2029 | gov.uk |
+
+A date outside those years is refused. TARGET's rule has no end, but we cover only the years whose Easter we checked against a published list. A year is added when its list is published. For your own contract's holidays, give them and the years they cover:
+
+```python
+from commodities.calendars import Calendar
+
+ours = Calendar("Our contract", [date(2027, 12, 24), date(2027, 12, 31)], 2027, 2027)
+(ours & TARGET).add_business_days(date(2027, 12, 23), 1)  # datetime.date(2027, 12, 27)
+```
+
+It doesn't cover the regions of Spain other than Madrid, other towns' local holidays, or other countries. Business days are not the hours of a power contract, above, where holidays count as ordinary weekdays. Nor are they the days an exchange trades or settles: exchange calendars are not covered.
+
 ## Gas days and therms
 
 A British gas day runs from 05:00 to 05:00. The clocks change early on a Sunday, so it is Saturday's gas day that gains or loses the hour.
@@ -141,10 +177,13 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 | Accepted offers and bids | Elexon's volumes for 170,609 half hours of individual units | All match to within 0.001 MWh |
 | System prices since November 2024 | Every step of Elexon's calculation for 5,040 half hours | 5,015 match at every step, and all but one match on price |
 | Balancing payments to batteries | Elexon's results for over a million half hours | All match, allowing for rounding in its files |
+| Bank holidays in England and Wales | gov.uk's 75, from 2021 to 2029 | All match |
+| Holidays in Spain and Madrid | The official lists from 2019 to 2027: 77 days everywhere in Spain, 126 in Madrid | All match |
+| TARGET's Easter | Good Friday and Easter Monday, as the Spanish and British lists date them, 2019 to 2029 | All match |
 
 We haven't compared off-peak hours, gas days or therms with published data. Those rest on examples worked out by hand from the official rules. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the differences and how to repeat the checks.
 
-The library is not certified or endorsed by Elexon, EEX, ICE or NESO.
+The library is not certified or endorsed by Elexon, EEX, ICE, NESO or the ECB.
 
 ## Test your own system
 
