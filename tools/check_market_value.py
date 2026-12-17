@@ -17,8 +17,9 @@ same day, so they are the same revision.
 They round to three decimals of a cent per kWh. Ours must be within half of the last one.
 
 Every month from January 2015 must be compared once. It prints what it compared, and fails if anything differs, or if a
-month is missing, repeated or not expected. A month that differs is put down to them if our answer for it is the one in
-`checks/market_value.json`, and to the library if not. Nothing is saved.
+month is missing, repeated or not expected. It also says what has changed since `checks/market_value.json`: our answer,
+their published value, or both. That file keeps a sha256 of each month's inputs as we read them, and of their value, so
+that it can tell without keeping their data. Nothing is saved.
 """
 
 from __future__ import annotations
@@ -26,11 +27,13 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime as dt
+import hashlib
 import json
 import sys
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
@@ -167,6 +170,7 @@ def compare(last: dt.date) -> dict[str, Any]:
         solar |= more_solar
     result: dict[str, Any] = {"first": str(months[0][0]), "last": str(months[-1][-1])} | found
     result |= {"inputs missing": [], "differ": {}, "average_differ": {}, "below_zero": {}, "corrected": {}, "ours": {}}
+    result |= {"inputs": {}, "published": {}}
     for days, name in zip(months, names, strict=True):
         if name not in their_values:
             continue
@@ -174,6 +178,10 @@ def compare(last: dt.date) -> dict[str, Any]:
         minutes = 15 if days[0] >= QUARTER_HOURS else 60
         base = EEX_GERMANY.base(days)
         generated = [(period.start, solar.get(period.start)) for period in base.split(minutes)]
+        result["inputs"][name] = digest(
+            f"{at.isoformat()} {plain(prices.get(at))} {plain(mwh)}" for at, mwh in generated
+        )
+        result["published"][name] = digest([f"{plain(their_average)} {plain(theirs)}"])
         # capture_price refuses generation below zero. Their extrapolation has some: see CHECKS.md.
         if below := [str(at) for at, mwh in generated if mwh is not None and mwh < 0]:
             generated = [(at, max(mwh, Decimal(0)) if mwh is not None else None) for at, mwh in generated]
@@ -198,17 +206,37 @@ def compare(last: dt.date) -> dict[str, Any]:
     return result
 
 
-def since_the_record(result: dict[str, Any], recorded: dict[str, list[str]]) -> dict[str, list[str]]:
-    """Whose change a difference is. Ours as recorded: theirs changed. Ours not as recorded: the library changed.
+def plain(value: Decimal | None) -> str:
+    """A number written one way only, whatever zeros it came with."""
+    return "none" if value is None else f"{value.normalize():f}"
 
-    Ours changed and still matching theirs means that they changed their inputs and their value together.
+
+def digest(lines: Iterable[str]) -> str:
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
+def since_the_record(result: dict[str, Any], recorded: dict[str, Any]) -> dict[str, Any]:
+    """What has changed since we recorded: what we see, not whose fault it is.
+
+    Our answer can change because the library did, or because they revised the prices or the generation. The sha256 of
+    the inputs tells those apart. Their value can change because they corrected it.
     """
-    differ = result["differ"].keys() | result["average_differ"].keys()
-    changed = {name for name, mine in result["ours"].items() if name in recorded and recorded[name] != mine}
+
+    def changed(field: str) -> set[str]:
+        return {name for name, now in result[field].items() if recorded.get(field, {}).get(name, now) != now}
+
+    inputs = recorded.get("inputs", {})
     return {
-        "their figures changed": sorted(differ - changed),
-        "our answers changed": sorted(differ & changed),
-        "inputs and value changed together": sorted(changed - differ),
+        "our answer changed since the record": {
+            name: "no inputs recorded"
+            if name not in inputs
+            else "its inputs changed too"
+            if name in changed("inputs")
+            else "its inputs are as recorded"
+            for name in sorted(changed("ours"))
+        },
+        "their published value changed since the record": sorted(changed("published")),
+        "ours and theirs disagree": sorted(result["differ"].keys() | result["average_differ"].keys()),
     }
 
 
@@ -223,7 +251,7 @@ def main() -> int:
     given = parser.parse_args().last or recorded["last"][:7]
     year, number_of_month = map(int, given.split("-"))
     result = compare(month(year, number_of_month)[-1])
-    result["since the record"] = since_the_record(result, recorded.get("ours", {}))
+    result["since the record"] = since_the_record(result, recorded)
     print(json.dumps(result, indent=1, ensure_ascii=False))
     return 0 if passed(result) else 1
 
