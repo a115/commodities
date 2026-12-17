@@ -1,6 +1,6 @@
 # commodities
 
-Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power contract, its average price, gas days, settlement periods, and British balancing payments.
+Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power contract, its average price, what a solar farm earned and what its PPA pays, gas days, settlement periods, and British balancing payments.
 
 ```
 pip install commodities
@@ -76,6 +76,60 @@ round(implied_price(offpeak, [(base, 80), (peak, 95)]), 2)  # 71.13
 
 The same function gives a quarter from its three months, or March from the quarter, January and February. The answer is arithmetic, not a market price: a quoted quarter can differ from the average of its months.
 
+## What did a solar farm earn, and what does its PPA pay?
+
+Solar farms generate most when power is cheapest, so they earn less than the average price. Give `capture_price` the prices, and what the farm generated in each period in MWh. Here are three hours of a June day in Germany, in €/MWh:
+
+```python
+import datetime as dt
+from decimal import Decimal
+
+from commodities.power.prices import capture_price, capture_rate
+from commodities.power.settlement import fixed_for_floating
+
+noon = EEX_EUROPE.block([dt.date(2027, 6, 7)], 11, 14)
+hours = [hour.start for hour in noon.split(60)]
+prices = dict(zip(hours, [100.0, 60.0, -20.0]))
+solar = dict(zip(hours, [2.0, 5.0, 8.0]))
+
+round(capture_price(noon, prices.items(), solar.items(), minutes=60), 2)  # 22.67, as the farm sold 15 MWh for €340
+round(average_price(noon, prices.items(), minutes=60), 2)  # 46.67
+round(capture_rate(noon, prices.items(), solar.items(), minutes=60), 4)  # 0.4857, the share of the average
+```
+
+`volume_weighted_price` does the same with any volumes, such as what a battery sold. Generation can be in quarter hours when the prices are hourly: pass `generation_minutes=15`. The other way round is refused, because an hour of generation can't be shared among four prices without a guess. So is a period with no price or no generation, generation below zero, and a farm that generated nothing. A capture rate needs an average price above zero.
+
+In a virtual power purchase agreement (PPA), the farm sells its power in the market, and the buyer pays it the difference between an agreed price, the strike, and the market price. Here the buyer pays for what the farm generates, at a strike of €50. Money is `Decimal`:
+
+```python
+strike = Decimal(50)
+market = {hour: Decimal(price) for hour, price in zip(hours, [100, 60, -20])}
+generated = {hour: Decimal(mwh) for hour, mwh in zip(hours, [2, 5, 8])}
+
+paid = fixed_for_floating(noon, market.items(), generated.items(), strike=strike, minutes=60)
+[amount for _, amount in paid.periods]  # [Decimal('-100'), Decimal('-50'), Decimal('560')]
+paid.total  # Decimal('410')
+```
+
+Above zero, the buyer pays the farm. In the first two hours the price was above the strike, so the farm paid the buyer. With the €340 from the market, the farm got €750 for 15 MWh: €50 each, the strike.
+
+A baseload PPA has the same volume in every hour, here 5 MW. The strike can also be different in each period: pass a list of when each one starts, and its strike.
+
+```python
+noon.mwh(Decimal(5))  # Decimal('15')
+baseload = {hour: Decimal(5) for hour in hours}
+fixed_for_floating(noon, market.items(), baseload.items(), strike=strike, minutes=60).total  # Decimal('50')
+```
+
+Many PPAs pay nothing for hours when the price is below zero. The contract says what happens then, so the library leaves it to you: change the volumes first. Floors, caps, indexation and curtailment work the same way.
+
+```python
+counted = {hour: mwh if market[hour] >= 0 else Decimal(0) for hour, mwh in generated.items()}
+fixed_for_floating(noon, market.items(), counted.items(), strike=strike, minutes=60).total  # Decimal('-150')
+```
+
+Nothing is rounded to the cent, because how to round is up to the contract.
+
 ## Which settlement period is it?
 
 British electricity is settled in half hours, numbered from 1 each day. Most days have 48. The days when the clocks change have 46 and 50.
@@ -137,6 +191,7 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 | British trading days and EFA blocks | 11,490 blocks in which the grid operator bought frequency response | All match |
 | Hours in EEX contracts, in 30 countries and zones | 506 final prices published by EEX, base and peak | All match to the cent |
 | Average prices | 3,004 daily, monthly and yearly averages from Germany's regulator | All match to the cent |
+| Capture prices | Germany's monthly market value for solar, January 2015 to November 2026, from the grid operators' own inputs | All 143 match, to the 0.001 ct/kWh they publish |
 | Settlement periods | 9,359 periods published by Elexon, which runs British electricity settlement | All match |
 | Accepted offers and bids | Elexon's volumes for 170,609 half hours of individual units | All match to within 0.001 MWh |
 | System prices since November 2024 | Every step of Elexon's calculation for 5,040 half hours | 5,015 match at every step, and all but one match on price |

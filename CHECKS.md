@@ -17,8 +17,9 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | System price | Days from 1 November 2018. Section T as in force from 29 October 2026, with the size limits of each earlier day | Section T, paragraphs 4.4 and 4.7.1 and Annex T-1; Elexon's [Imbalance Pricing Guidance](https://bscdocs.elexon.co.uk/guidance-notes/imbalance-pricing-guidance) for the size limits |
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
+| Capture price | The arithmetic of Germany's monthly market value for solar | [EEG 2023, Anlage 1](https://www.gesetze-im-internet.de/eeg_2014/anlage_1.html), 3.3.2 and 3.3.4 for the value, 5.1 for the solar extrapolation, 5.2 for its publication; [§ 100 (43) and (44)](https://www.gesetze-im-internet.de/eeg_2014/__100.html) for hours until the auction moved to quarter hours. Read on 17 December 2026 |
 
-Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average prices, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average and capture prices, fixed-for-floating settlement, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
 ## Contract hours
 
@@ -64,6 +65,26 @@ These averages are all base. For peak, see EEX's final prices above. We found no
 Implied prices have no published figures to compare with. They rest on the hand-worked cases, on 2025, and on two tests. One averages random prices all at once, then in parts, and must get the same answer. The other tries every way of giving up to three deliveries within three hours: `implied_price` must give the true price or refuse.
 
 To repeat it: `uv run python tools/check_prices.py`. [`checks/power_prices.json`](checks/power_prices.json) has the results.
+
+## Capture prices
+
+Germany pays wind and solar farms a premium on top of what they sell their power for, and works it out from a market value for each month. The four grid operators publish it on [netztransparenz.de](https://www.netztransparenz.de/de-de/Erneuerbare-Energien-und-Umlagen/EEG/Transparenzanforderungen/Marktpr%C3%A4mie/Marktwert%C3%BCbersicht). For solar, the law says how it is worked out: each quarter hour's day-ahead price, weighted by how much solar power was generated in Germany in that quarter hour, according to the grid operators' online extrapolation. That is a capture price. Until the auction moved to quarter hours on 1 October 2025, it was each hour.
+
+They publish the inputs too: the spot price, and the extrapolation in two versions. The provisional one comes out as the month goes. For the market value they check it again, and then publish a quality-assured one with the value. We used the quality-assured one, and downloaded the inputs and the values on the same day, so they are the same revision.
+
+We compared every month from January 2015, when the method of EEG 2014 began, to November 2026: 143 months. Our capture price matches their market value for solar to the three decimals of a cent per kWh that they publish, in all 143. The plain average of the same prices matches their monthly spot price in all 143 as well. Until 2020 that was EPEX Spot's average, and since 2021 it has been the spot price defined in the EEG. Both match.
+
+**May 2026 was corrected.** Because of an error in the extrapolation for 1 May 2026, they changed the market value for solar for May from 3.163 to 3.296 ct/kWh, and nothing else. Ours is 3.296, from the corrected extrapolation they publish now. They no longer offer the provisional one for May, so we could not show where 3.163 came from.
+
+**May 2015 has generation below zero.** Their extrapolation has -250 MW in one hour on each of 21 and 22 May 2015, at 04:00 in Germany, both in 50Hertz's part. `capture_price` refuses generation below zero, so the script counts those two hours as zero, and lists them. That gives 2.51093 ct/kWh. Counting them as they are gives 2.51094. Both round to their 2.511.
+
+We have not compared wind. Its market values are worked out the same way, from other extrapolations.
+
+The repository has none of their inputs, and of their values only the three above: the two in the correction notice, and 2.511. It has how ours compared. The site's terms say that copying its contents needs the grid operators' written permission, so the script downloads the inputs each time it runs, and keeps none. For the same reason there is nothing in `observations/` for this: the hand-worked cases and the planted mistakes are what the tests use.
+
+Fixed-for-floating settlement has no published figures to compare with. It rests on its hand-worked cases, and on a test that what the market paid plus what the swap paid always comes to the strike times the volume, to the last digit.
+
+To repeat it: `uv run python tools/check_market_value.py`. It takes about two minutes, with a pause between requests. [`checks/market_value.json`](checks/market_value.json) has the results.
 
 ## Settlement periods
 

@@ -40,8 +40,21 @@ The average price of a delivery, and the price of one that others add up to. A d
 | `average_refused` | the same | an error |
 | `implied` | `target`, and `known`: other deliveries with their prices | `price` |
 | `implied_refused` | the same | an error |
+| `weighted` | `rule`, `delivery`, `minutes`, `prices`, and `volumes` (when each period starts, and its volume in MWh). With `volume_minutes`, each volume lasts that long, a part of a price's period | `answer`, from `rule`: `volume_weighted_price` and `capture_price` give the volume-weighted price, and `capture_rate` gives it as a share of the average price: 0.5 is half |
+| `weighted_refused` | the same | an error |
 
 An answer with more than 28 significant digits is rounded to 28, and a half goes to the even digit (Python's `ROUND_HALF_EVEN`). Compare as many as your system keeps.
+
+## cases/power_settlement.json
+
+What a fixed-for-floating swap pays, as a virtual power purchase agreement does: in each period, the volume times the strike less the market price. Above zero, the side that pays the fixed price pays the generator. A delivery is as in `cases/power_delivery.json`.
+
+| List | Given | Expect |
+|---|---|---|
+| `fixed_for_floating` | `delivery`, `minutes`, `prices`, `volumes` in MWh, and `strike`: one price for every period, or when each period starts and its strike | `periods`, the amount for each period of the delivery in order, and `total` |
+| `fixed_for_floating_refused` | the same | an error |
+
+The amounts are exact. Rounding them to the penny is up to the contract.
 
 ## cases/gb.json
 
