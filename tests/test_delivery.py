@@ -16,8 +16,10 @@ from hypothesis import strategies as st
 
 from commodities.power import delivery
 from commodities.power.delivery import (
+    EEX_EUROPE,
     EEX_GERMANY,
     ICE_BRITAIN,
+    OMIP_IBERIA,
     Convention,
     Delivery,
     Interval,
@@ -60,6 +62,7 @@ def work_out(case: Any, rules: ModuleType = delivery) -> Any:
         "EEX Europe": rules.EEX_EUROPE,
         "EEX Germany": rules.EEX_GERMANY,
         "ICE Britain": rules.ICE_BRITAIN,
+        "OMIP Iberia": rules.OMIP_IBERIA,
     }[case["contract"]]
     return getattr(convention, shape)(on, *given)
 
@@ -119,7 +122,14 @@ MISTAKES = {
         ("evening_before = 1 if self.day_starts else 0", "evening_before = 0")
     ],
     "British peak in German hours": [("peak_hours=(7, 19)", "peak_hours=(8, 20)")],
-    "German peak in British hours": [("peak_hours=(8, 20)", "peak_hours=(7, 19)")],
+    "German peak in British hours": [
+        ('"Europe/Berlin"), day_starts=0, peak_hours=(8, 20)', '"Europe/Berlin"), day_starts=0, peak_hours=(7, 19)')
+    ],
+    "Iberian peak in Portuguese hours": [
+        ('"Europe/Madrid"), day_starts=0, peak_hours=(8, 20)', '"Europe/Madrid"), day_starts=0, peak_hours=(7, 19)')
+    ],
+    "Iberian hours on the Portuguese clock": [('ZoneInfo("Europe/Madrid")', 'ZoneInfo("Europe/Lisbon")')],
+    "Iberian hours in UTC": [('ZoneInfo("Europe/Madrid")', 'ZoneInfo("UTC")')],
     "an overlap runs from the first start": [("max(ours[-1].start,", "min(ours[-1].start,")],
     "an overlap runs to the last end": [("min(ours[-1].end,", "max(ours[-1].end,")],
     "only the first piece in each interval overlaps": [
@@ -173,7 +183,9 @@ def test_each_mistake_is_caught(mistake: str, planted: Callable[..., ModuleType]
     assert failures(planted(delivery, MISTAKES[mistake]))
 
 
-both = pytest.mark.parametrize("convention", [EEX_GERMANY, ICE_BRITAIN], ids=["EEX Germany", "ICE Britain"])
+each = pytest.mark.parametrize(
+    "convention", [EEX_GERMANY, ICE_BRITAIN, OMIP_IBERIA], ids=["EEX Germany", "ICE Britain", "OMIP Iberia"]
+)
 some_days = st.sets(
     st.one_of(
         st.dates(dt.date(2024, 1, 1), dt.date(2030, 12, 31)),
@@ -210,7 +222,7 @@ def by_the_clock(convention: Convention, on: set[dt.date], *, peak: bool | None)
     ]
 
 
-@both
+@each
 @given(on=some_days)
 def test_the_same_hours_as_reading_the_clock(convention: Convention, on: set[dt.date]) -> None:
     for answer, peak in ((convention.base(on), None), (convention.peak(on), True), (convention.offpeak(on), False)):
@@ -223,10 +235,10 @@ def test_the_same_hours_as_reading_the_clock(convention: Convention, on: set[dt.
         assert all(one.end < two.start for one, two in zip(answer.intervals, answer.intervals[1:], strict=False))
 
 
-@both
+@each
 def test_every_block_is_the_same_as_reading_the_clock(convention: Convention) -> None:
     """Every first and last hour that a block can have, around both clock changes and on an ordinary day."""
-    hours = [*range(24)] if convention is EEX_GERMANY else [23, *range(23)]
+    hours = [*range(24)] if convention.day_starts == 0 else [23, *range(23)]
     for changes in (dt.date(2027, 3, 28), dt.date(2027, 10, 31), dt.date(2027, 1, 4)):
         on = {changes + n * dt.timedelta(days=1) for n in (-1, 0, 1)}
         walked = walk(convention, on)
@@ -242,7 +254,7 @@ def together(convention: Convention, parts: Iterable[Days], shape: str) -> list[
     return [piece for part in parts for piece in getattr(convention, shape)(part).split(15)]
 
 
-@both
+@each
 @pytest.mark.parametrize("shape", ["base", "peak", "offpeak"])
 def test_long_contracts_are_the_sum_of_short_ones(convention: Convention, shape: str) -> None:
     for y in range(2026, 2029):
@@ -424,6 +436,23 @@ def test_both_contracts_cover_the_same_hours(shape: str) -> None:
     """Since 1996 the clocks have changed at the same moment in both, so midnight in Berlin is 23:00 in London."""
     for y in range(1996, 2032):
         assert getattr(EEX_GERMANY, shape)(year(y)) == getattr(ICE_BRITAIN, shape)(year(y))
+
+
+@pytest.mark.parametrize("shape", ["base", "peak", "offpeak"])
+def test_omip_and_eex_cover_the_same_hours(shape: str) -> None:
+    """Spain and Germany have changed their clocks together since 1980. EEX's Spanish peak is another thing."""
+    for y in range(1980, 2032):
+        assert getattr(OMIP_IBERIA, shape)(year(y)) == getattr(EEX_EUROPE, shape)(year(y))
+
+
+def test_published_iberian_days() -> None:
+    """OMIE numbers its periods from 00:00 in Spain, and has as many as the day has hours or quarter hours."""
+    seen = json.loads((ROOT / "observations" / "omie.json").read_text(encoding="utf-8"))
+    for day, published in seen["days"].items():
+        rows = [line.split(";") for line in published["file"][1:-1]]
+        base = OMIP_IBERIA.base([dt.date.fromisoformat(day)])
+        assert len(base.split(published["minutes"])) == len(rows) == int(rows[-1][3])
+        assert base.start == dt.datetime.fromisoformat(published["first_period_starts"])
 
 
 def test_the_spreadsheet_of_hours() -> None:

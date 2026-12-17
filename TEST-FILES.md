@@ -22,7 +22,7 @@ How many hours a power contract covers. `delivery` has the answers, and `deliver
 
 | Field | What it is |
 |---|---|
-| `contract` | `EEX Europe` and `EEX Germany`, which are the same: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time |
+| `contract` | `EEX Europe` and `EEX Germany`, which are the same: days from 00:00 to 24:00 and peak from 08:00 to 20:00, German time. `ICE Britain`: days from 23:00 the evening before to 23:00, and peak from 07:00 to 19:00, UK time. `OMIP Iberia`: days from 00:00 to 24:00 and peak from 08:00 to 20:00, Spanish time, for Spain and for Portugal |
 | `shape` | `base`; `peak`, Monday to Friday; `mon_sun_peak`, the same hours every day; `offpeak`, which is base without peak; `block` with its first and last hour by the local clock; or `efa_block` with its number |
 | `days` | `month`, `quarter`, `week` or `weekend`, with the year and the number; `summer`, `winter` or `year`, with the year; `days` or `weekdays`, from one date to another; or `list`, with each date. Weeks are numbered by ISO 8601. Summer starts in April, winter in October |
 | `hours`, `mw`, `mwh` | The hours, and the energy at that rate |
@@ -89,6 +89,10 @@ An action's `volume` is above zero if the grid operator bought and below if it s
 ## observations/power_delivery.json
 
 Published times on the two days in 2026 when the clocks changed: every quarter hour of Germany's day-ahead auction, and the EFA blocks in which NESO bought frequency response. Keep the `attribution` line of each if you copy them.
+
+## observations/omie.json
+
+OMIE's day-ahead prices for four days in 2025, file by file as it published them, with Portugal's price and then Spain's after the number of each period. They are in hours to 30 September and in quarter hours from 1 October, and two of the days are clock changes. Each day has the average that OMIE published for each country, and `first_period_starts`, which is 00:00 in Spain in UTC. Keep the `attribution` line if you copy them.
 
 ## observations/gb_system_price.json
 

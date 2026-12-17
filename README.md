@@ -25,19 +25,30 @@ EEX_EUROPE.offpeak(march).hours  # 467, the nights and weekends
 EEX_EUROPE.base(march).mwh(10)  # 7430, for 10 MW
 ```
 
-Each exchange sets its own hours. Public holidays count as ordinary weekdays on both:
+Each exchange sets its own hours. Public holidays count as ordinary weekdays on all of them:
 
 | | Base | Peak, Monday to Friday |
 |---|---|---|
 | `EEX_EUROPE`, futures on EEX for any European country | 00:00 to 24:00, German time | 08:00 to 20:00, German time |
+| `OMIP_IBERIA`, Spanish and Portuguese futures on OMIP | 00:00 to 24:00, Spanish time | 08:00 to 20:00, Spanish time |
 | `ICE_BRITAIN`, British futures on ICE | 23:00 the evening before, to 23:00, UK time | 07:00 to 19:00, UK time |
 
 EEX works out the price that each contract settles at in German time, even where the clocks say something else. So a Romanian or Finnish contract starts at 01:00 local time. Its contract specifications say "local time" instead, but [the prices it publishes](https://github.com/a115/commodities/blob/main/CHECKS.md#contract-hours) don't follow them.
 
-There are also `days`, `week`, `quarter`, `summer`, `winter` and `year`. In Spain, EEX's peak runs from Monday to Sunday. For any other hours, use `block`:
+Spanish power has two exchanges, and their peaks differ. EEX's Spanish peak runs from Monday to Sunday, and OMIP's from Monday to Friday. In March 2027 they are 96 hours apart, the peak hours of its eight weekend days:
 
 ```python
-EEX_EUROPE.mon_sun_peak(march).hours  # 372, not 276
+from commodities.power.delivery import OMIP_IBERIA
+
+EEX_EUROPE.mon_sun_peak(march).hours  # 372, every day of the month
+OMIP_IBERIA.peak(march).hours  # 276, the 23 weekdays
+```
+
+Otherwise OMIP's hours are EEX's, because Spain keeps German time. OMIP's Portuguese futures keep Spanish time too, so their day starts at 23:00 in Lisbon. OMIP settles its futures on the day-ahead prices that OMIE publishes for each country, and [our averages of those match OMIE's](https://github.com/a115/commodities/blob/main/CHECKS.md#iberia).
+
+There are also `days`, `week`, `quarter`, `summer`, `winter` and `year`. For any other hours, use `block`:
+
+```python
 EEX_EUROPE.block(weekend(2027, 1), 12, 16).hours  # 8, the solar hours of one weekend
 ```
 
@@ -137,6 +148,9 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 | British trading days and EFA blocks | 11,490 blocks in which the grid operator bought frequency response | All match |
 | Hours in EEX contracts, in 30 countries and zones | 506 final prices published by EEX, base and peak | All match to the cent |
 | Average prices | 3,004 daily, monthly and yearly averages from Germany's regulator | All match to the cent |
+| Average prices in Spain and Portugal | 676 daily averages published by OMIE, from 2023 to 2026, in hours and in quarter hours | All match to the cent |
+| | 22 monthly averages published by OMIE | 6 match. The 16 in months when the clocks changed are an average of the days, not of the hours |
+| Hours in OMIP contracts | OMIP's base and peak indices for Spain and Portugal on one day | All match to the cent |
 | Settlement periods | 9,359 periods published by Elexon, which runs British electricity settlement | All match |
 | Accepted offers and bids | Elexon's volumes for 170,609 half hours of individual units | All match to within 0.001 MWh |
 | System prices since November 2024 | Every step of Elexon's calculation for 5,040 half hours | 5,015 match at every step, and all but one match on price |
@@ -144,7 +158,7 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 
 We haven't compared off-peak hours, gas days or therms with published data. Those rest on examples worked out by hand from the official rules. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the differences and how to repeat the checks.
 
-The library is not certified or endorsed by Elexon, EEX, ICE or NESO.
+The library is not certified or endorsed by Elexon, EEX, ICE, NESO, OMIE or OMIP.
 
 ## Test your own system
 
