@@ -26,6 +26,8 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 
 Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average and capture prices, fixed-for-floating settlement, business days, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
+Most rules are also worked out a second way, in [`tests/reference.py`](tests/reference.py): slowly, a minute at a time, on the exchange's own clock, in exact fractions, and with nothing from the library but its holiday lists, which are data, and its answers to compare. That covers the contract hours, the average, volume-weighted, capture and implied prices, fixed-for-floating settlement and business days. [`tests/test_against_reference.py`](tests/test_against_reference.py) gives both the same random inputs: days around both clock changes, prices in quarter hours with generation in quarter hours, half hours or hours, prices below zero, farms that generated nothing, peak hours with gaps between them, a value missing, given twice or a quarter of an hour late, and numbers from millionths to many millions. They must agree to the last digit, or both refuse. Each run tries 60 of each; `REFERENCE_EXAMPLES=1000` tries more.
+
 ## Contract hours
 
 **Germany.** Since 1 October 2025 the day-ahead auction has been in quarter hours. We compared every one up to 13 December 2026: 42,148 on 439 days, with 92 and 100 on the days the clocks changed. All match. The times come from the Bundesnetzagentur (SMARD.de), through energy-charts.info.
