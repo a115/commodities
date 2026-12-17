@@ -138,6 +138,12 @@
    "was": "to_decimal(volume * self.side)",
    "becomes": "to_decimal(((volume) / (self.side)))",
    "why": "a side is 1 or -1, and dividing by either is the same as multiplying"
+  },
+  {
+   "file": "src/commodities/power/settlement.py",
+   "was": "periods=tuple((start, to_decimal(amount)) for start, amount in zip(starts, amounts, strict=True)),",
+   "becomes": "periods=tuple((start, to_decimal(amount)) for start, amount in zip(starts, amounts, strict=False)),",
+   "why": "the amounts are made from the periods, one for each"
   }
  ]
 }

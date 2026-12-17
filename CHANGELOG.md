@@ -1,15 +1,20 @@
 # Changes
 
-## 0.9.0, unreleased
+## 0.9.0, not yet released
 
-New: `commodities.calendars`, business days.
+Business days, in `commodities.calendars`:
 
 - `TARGET`, `SPAIN_NATIONAL`, `MADRID` and `ENGLAND_AND_WALES`, each from its official source, for the years in the README. A day outside those years is refused, even for TARGET, whose rule has no end.
 - `is_business_day`, `add_business_days` (forwards or back), `count_business_days` (the end counts, the start doesn't) and `adjust`, with following, modified following, preceding, modified preceding and unadjusted.
 - `MADRID & TARGET` is a business day only when both are. `Calendar` takes your own contract's holidays and the years they cover.
 - `cases/calendars.json` has hand-worked cases and input that must be refused. `tools/check_calendars.py` compares the calendars with gov.uk's list and with Spain's official ones, and `observations/calendars.json` has what they published.
 
-Nothing has changed in existing functions.
+What a solar or wind farm earned, and what its PPA pays:
+
+- `capture_price` is the average price that a farm's output was worth: each period's price, weighted by what it generated. `capture_rate` is that as a share of the average price. `volume_weighted_price` does the same with any volumes. Prices and volumes can be floats or `Decimal`, as for `average_price`, and generation can be in quarter hours when prices are hourly. A period with no price or no volume, one given twice, a price or volume that starts part of the way through a period, generation below zero, and a farm that generated nothing are refused.
+- `fixed_for_floating`, in `commodities.power.settlement`, is what a fixed-for-floating swap or a virtual PPA pays in each period: the volume times the strike less the market price. Above zero, the side that pays the fixed price pays the generator. The strike can be different in each period. Money is `Decimal`, worked out exactly and rounded once, to 28 significant digits, like every other amount in the library. The total is rounded on its own, so if amounts ever need more than 28 digits, the periods can differ from the total in the last one. Rules for prices below zero, floors, caps and curtailment are the contract's, and are left to you: the README shows how.
+- We reproduced Germany's monthly market value for solar from the grid operators' own inputs, for every month from January 2015 to November 2026, including the corrected May 2026. `CHECKS.md` has the results.
+- `cases/power_prices.json` has hand-worked cases for the three new prices, and `cases/power_settlement.json` for the swap.
 
 ## 0.8.0, 16 December 2026
 

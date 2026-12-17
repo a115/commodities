@@ -1,4 +1,4 @@
-"""Average and implied prices: cases worked out by hand, planted mistakes, and a second way of counting."""
+"""Average, implied and capture prices: cases worked out by hand, planted mistakes, and a second way of counting."""
 
 import datetime as dt
 import json
@@ -19,7 +19,7 @@ from hypothesis import strategies as st
 from commodities._numbers import to_decimal
 from commodities.power import delivery, prices
 from commodities.power.delivery import EEX_EUROPE, EEX_GERMANY, ICE_BRITAIN, Convention, Delivery, Interval, month
-from commodities.power.prices import average_price, implied_price
+from commodities.power.prices import average_price, capture_price, capture_rate, implied_price, volume_weighted_price
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = json.loads((ROOT / "cases" / "power_prices.json").read_text(encoding="utf-8"))
@@ -50,11 +50,25 @@ def implied(case: Any, rules: ModuleType = prices, number: Callable[[str], Any] 
     return rules.implied_price(delivery_of(case["target"]), known)
 
 
+def weighted(case: Any, rules: ModuleType = prices, number: Callable[[str], Any] = Decimal) -> Any:
+    given_prices = [(dt.datetime.fromisoformat(start), number(price)) for start, price in case["prices"]]
+    volumes = [(dt.datetime.fromisoformat(start), number(volume)) for start, volume in case["volumes"]]
+    rule = getattr(rules, case["rule"])
+    lasts = {} if "volume_minutes" not in case else {_lasts(case["rule"]): case["volume_minutes"]}
+    return rule(delivery_of(case["delivery"]), given_prices, volumes, minutes=case["minutes"], **lasts)
+
+
+def _lasts(rule: str) -> str:
+    return "volume_minutes" if rule == "volume_weighted_price" else "generation_minutes"
+
+
 WORKED = [(average, case, case["average"]) for case in CASES["average"]]
 WORKED += [(implied, case, case["price"]) for case in CASES["implied"]]
+WORKED += [(weighted, case, case["answer"]) for case in CASES["weighted"]]
 REFUSED = [(average, case) for case in CASES["average_refused"]] + [
     (implied, case) for case in CASES["implied_refused"]
 ]
+REFUSED += [(weighted, case) for case in CASES["weighted_refused"]]
 
 
 @pytest.mark.parametrize(("work_out", "case", "answer"), WORKED, ids=[case["why"] for _, case, _ in WORKED])
@@ -64,7 +78,7 @@ def test_worked_by_hand(work_out: Callable[..., Any], case: Any, answer: str) ->
 
 @pytest.mark.parametrize(("work_out", "case"), REFUSED, ids=[f"{w.__name__}: {case['why']}" for w, case in REFUSED])
 def test_refused(work_out: Callable[..., Any], case: Any) -> None:
-    with pytest.raises(ValueError, match=r"must|have no price|has no timezone"):
+    with pytest.raises(ValueError, match=r"must|have no|has no|means nothing"):
         work_out(case)
 
 
@@ -100,6 +114,30 @@ MISTAKES = {
     ],
     "the whole is divided by its own hours": [("(left / target.hours,", "(left / whole[0].hours,")],
     "only the first delivery can be the whole": [("in enumerate(known):", "in enumerate(known[:1]):")],
+    "every volume counts the same": [("Fraction(*exact(volume)) * Fraction(", "Fraction(")],
+    "a volume below zero is allowed": [("if below := sorted(", "if below := [] and sorted(")],
+    "no generation has a price of zero": [
+        ("if not self.total:", "if self.total is None:"),
+        ("self.total = exact_sum(measured.values())", "self.total = exact_sum(measured.values()) or Fraction(1)"),
+    ],
+    "each volume takes the first price": [
+        ("self.priced[starts[bisect_right(starts, start) - 1]]", "self.priced[starts[0]]")
+    ],
+    "an hour's volume is shared among quarter hours": [("volume_minutes > minutes", "volume_minutes > 60")],
+    "the volumes are checked as if they lasted as long as the prices": [
+        ("minutes if volume_minutes is None else volume_minutes", "minutes")
+    ],
+    "the rate's average is weighted too": [
+        (
+            "average = exact_sum(weighted.priced.values()) / len(weighted.priced)",
+            "average = weighted.value / weighted.total",
+        )
+    ],
+    "a rate of an average below zero": [("if average <= 0:", "if average == 0:")],
+    "a rate of an average of zero": [
+        ("if average <= 0:", "if average < 0:"),
+        ("weighted.total / average", "weighted.total / (average or 1)"),
+    ],
     "a price for no hours is ignored": [
         ("if not delivery.intervals:", 'if not delivery.intervals and name != "known delivery":')
     ],
@@ -107,18 +145,24 @@ MISTAKES = {
 
 
 def failures(rules: ModuleType) -> list[str]:
+    """The cases that the rules get wrong. A mistake can make them fail in any way at all, which counts as wrong."""
     wrong = []
     for work_out, case, answer in WORKED:
         try:
             right = work_out(case, rules) == Decimal(answer)
-        except ValueError:
+        except Exception:  # noqa: BLE001 (any failure is a wrong answer)
             right = False
         if not right:
             wrong.append(case["why"])
     for work_out, case in REFUSED:
-        with suppress(ValueError):
+        try:
             work_out(case, rules)
-            wrong.append(case["why"])
+        except ValueError:
+            continue
+        except Exception as error:  # noqa: BLE001 (refused the wrong way)
+            wrong.append(f"{case['why']}: {error!r}")
+            continue
+        wrong.append(case["why"])
     return wrong
 
 
@@ -277,3 +321,53 @@ def test_the_answer_does_not_depend_on_your_decimal_settings() -> None:
     with localcontext() as mine:
         mine.prec = 5
         assert implied(case) == Decimal(case["price"])
+
+
+@both
+@given(data=st.data(), minutes=st.sampled_from([15, 30, 60]), parts=st.sampled_from([1, 2, 4]))
+def test_volumes_weigh_the_prices(convention: Convention, data: st.DataObject, minutes: int, parts: int) -> None:
+    """Equal volumes give the plain average; volumes cut finer and added back up give the same price; any scale too."""
+    hours = convention.peak([dt.date(2027, 3, 29)])
+    finer = max(15, minutes // parts)
+    starts = [period.start for period in hours.split(minutes)]
+    pieces = [period.start for period in hours.split(finer)]
+    given_prices = list(
+        zip(starts, data.draw(st.lists(amounts, min_size=len(starts), max_size=len(starts))), strict=True)
+    )
+    small = st.decimals(0, 50, places=3)
+    volumes = list(zip(pieces, data.draw(st.lists(small, min_size=len(pieces), max_size=len(pieces))), strict=True))
+    if not any(volume for _, volume in volumes):
+        volumes[0] = (volumes[0][0], Decimal(1))
+    flat = [(start, Decimal(7)) for start in starts]
+    assert volume_weighted_price(hours, given_prices, flat, minutes=minutes) == average_price(
+        hours, given_prices, minutes=minutes
+    )
+    answer = capture_price(hours, given_prices, volumes, minutes=minutes, generation_minutes=finer)
+    added = {start: Decimal(0) for start in starts}
+    for start, volume in volumes:
+        added[max(begin for begin in starts if begin <= start)] += volume
+    assert volume_weighted_price(hours, given_prices, added.items(), minutes=minutes) == answer
+    scaled = [(start, volume * 1000) for start, volume in volumes]
+    assert volume_weighted_price(hours, given_prices, scaled, minutes=minutes, volume_minutes=finer) == answer
+    average = average_price(hours, given_prices, minutes=minutes)
+    if average > 0:
+        rate = capture_rate(hours, given_prices, volumes, minutes=minutes, generation_minutes=finer)
+        assert abs(rate * average - answer) < Decimal("1e-20") * max(Decimal(1), abs(answer))
+
+
+def test_prices_and_volumes_are_all_decimals_or_none() -> None:
+    block = EEX_EUROPE.block([dt.date(2027, 1, 4)], 8, 9)
+    eight = [(block.intervals[0].start, Decimal(80))]
+    with pytest.raises(TypeError, match="every price and generation must be a Decimal, or none"):
+        capture_price(block, eight, [(block.intervals[0].start, 2.0)], minutes=60)  # type: ignore[list-item]
+
+
+def test_a_pandas_column_of_generation() -> None:
+    hours = EEX_EUROPE.block([dt.date(2027, 6, 7)], 11, 14)
+    prices_index = pd.date_range("2027-06-07 11:00", periods=3, freq="h", tz="Europe/Berlin")
+    quarters_index = pd.date_range("2027-06-07 11:00", periods=12, freq="15min", tz="Europe/Berlin")
+    column = pd.Series([100.0, 60.0, -20.0], index=prices_index)
+    solar = pd.Series([0.5] * 4 + [1.25] * 4 + [2.0] * 4, index=quarters_index)
+    answer = capture_price(hours, column.items(), solar.items(), minutes=60, generation_minutes=15)
+    assert type(answer) is float
+    assert answer == pytest.approx(340 / 15, rel=1e-15)
