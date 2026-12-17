@@ -18,7 +18,7 @@ netting between actions in another way, with the same price, and gave volumes to
 
 With `--sample` it repeats one of the comparisons in `checks/gb_system_price.json`, and fails if a day has another
 number of half hours or actions, or if other half hours or prices differ. Otherwise it fails unless every half hour
-matches.
+matches. Either way, a day fails if Elexon gives a price twice, or for a half hour the day doesn't have.
 
 These are the prices on Elexon's Insights service, worked out again the day after. A settlement run can differ later.
 About 100 requests a day, and nothing is saved.
@@ -32,7 +32,7 @@ import json
 import sys
 import time
 import urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from decimal import ROUND_UP, Context, Decimal
 from fractions import Fraction
@@ -60,6 +60,7 @@ class Day:
     differ: list[int] = field(default_factory=list)
     price_differs: list[int] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    unsound: int = 0  # prices given twice, or for a half hour the day doesn't have
 
 
 def published(path: str) -> list[Row]:
@@ -174,9 +175,17 @@ def index_prices(day: dt.date) -> dict[int, list[Row]]:
 
 
 def check(day: dt.date, *, totals: bool = False) -> Day:
-    prices = {row["settlementPeriod"]: row for row in published(f"settlement/system-prices/{day}?format=json")}
+    rows = published(f"settlement/system-prices/{day}?format=json")
+    prices = {row["settlementPeriod"]: row for row in rows}
     index = index_prices(day)
     result = Day(day)
+    numbers = Counter(row["settlementPeriod"] for row in rows)
+    expected = {period.number for period in settlement_periods(day)}
+    result.notes += [
+        f"{day} period {n}: Elexon gives {times} prices" for n, times in sorted(numbers.items()) if times > 1
+    ]
+    result.notes += [f"{day} period {n}: not a half hour of the day" for n in sorted(numbers.keys() - expected)]
+    result.unsound = len(result.notes)
     for period in settlement_periods(day):
         where = f"{day}/{period.number}?format=json"
         stack = [row for side in ("offer", "bid") for row in published(f"settlement/stack/all/{side}/{where}")]
@@ -226,10 +235,10 @@ def main() -> int:
     for day in days:
         result = check(day, totals=totals)
         changes = changed(result, recorded[day]) if given.sample else []
-        failed |= bool(changes if given.sample else result.differ)
+        failed |= bool(changes if given.sample else result.differ) or bool(result.unsound)
         matched = result.half_hours - len(result.differ)
         print(f"{day}: {matched} of {result.half_hours} half hours match, with {result.actions} actions", flush=True)
-        if changes or not given.sample:
+        if changes or not given.sample or result.unsound:
             print(*changes, *result.notes[:20], sep="\n")
     return 1 if failed else 0
 

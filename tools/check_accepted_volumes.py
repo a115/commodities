@@ -6,7 +6,8 @@ For every unit that had an instruction that day, of any kind, this works out wha
 The inputs are the plans (PN), the pairs (BOD) and the instructions (BOALF). It compares the answers with the volumes
 Elexon publishes for each instruction (BOAV), which are never an input. About 150 requests, and nothing is saved.
 
-It fails unless every half hour matches to within 0.001 MWh. A unit with no published plan is a failure too.
+It fails unless every half hour matches to within 0.001 MWh. A unit with no published plan is a failure too, and so is
+a volume Elexon gives twice, or for a half hour the day doesn't have, or a day with nothing that matched.
 Days before 29 October 2026 can include Replacement Reserve, which is not covered: such a unit is counted and left out.
 """
 
@@ -67,17 +68,22 @@ def instructions(rows: list[dict[str, Any]]) -> list[Acceptance]:
     return [Acceptance(number, tuple(ramps)) for number, ramps in each.items()]
 
 
-def elexons(day: dt.date) -> dict[tuple[str, int], Volumes]:
+def elexons(day: dt.date) -> tuple[dict[tuple[str, int], Volumes], list[str]]:
+    """Elexon's volumes for each unit and half hour, and any that it gives more than once."""
     found: dict[tuple[str, int], dict[tuple[int, int], list[Decimal]]] = defaultdict(
         lambda: defaultdict(lambda: [Decimal(0), Decimal(0)])
     )
+    seen: Counter[str] = Counter()
     for side, name in enumerate(("offer", "bid")):
         for row in published(f"settlement/acceptance/volumes/all/{name}/{day}?format=json"):
             for key, volume in row["pairVolumes"].items():
                 if volume:
                     number = int(key.removeprefix("positive").replace("negative", "-"))
-                    found[row["bmUnit"], row["settlementPeriod"]][row["acceptanceId"], number][side] = Decimal(volume)
-    return {where: {k: (v[0], v[1]) for k, v in volumes.items()} for where, volumes in found.items()}
+                    where = row["bmUnit"], row["settlementPeriod"]
+                    found[where][row["acceptanceId"], number][side] = Decimal(volume)
+                    seen[f"{where[0]} period {where[1]} {name} {row['acceptanceId']} pair {number}"] += 1
+    volumes = {where: {k: (v[0], v[1]) for k, v in each.items()} for where, each in found.items()}
+    return volumes, sorted(f"{what}: given {times} times" for what, times in seen.items() if times > 1)
 
 
 def difference(ours: Volumes, theirs: Volumes) -> Decimal:
@@ -125,10 +131,15 @@ def check(period: SettlementPeriod, theirs: dict[tuple[str, int], Volumes]) -> t
 
 def main() -> int:
     day = dt.date.fromisoformat(sys.argv[1])
-    theirs = elexons(day)
+    theirs, twice = elexons(day)
+    periods = settlement_periods(day)
     counts: Counter[str] = Counter()
-    wrong: list[str] = []
-    for period in settlement_periods(day):
+    wrong = twice + sorted(
+        f"{unit} period {number}: not a half hour of {day}"
+        for unit, number in theirs
+        if number not in {period.number for period in periods}
+    )
+    for period in periods:
         more, bad = check(period, theirs)
         counts += more
         wrong += bad

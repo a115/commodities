@@ -16,7 +16,10 @@ same day, so they are the same revision.
 
 They round to three decimals of a cent per kWh. Ours must be within half of the last one.
 
-It prints what it compared, and fails if anything differs or a month could not be compared. Nothing is saved.
+Every month from January 2015 must be compared once. It prints what it compared, and fails if anything differs, or if a
+month is missing, repeated or not expected. It also says what has changed since `checks/market_value.json`: our answer,
+their published value, or both. That file keeps a sha256 of each month's inputs as we read them, and of their value, so
+that it can tell without keeping their data. Nothing is saved.
 """
 
 from __future__ import annotations
@@ -24,11 +27,13 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime as dt
+import hashlib
 import json
 import sys
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
@@ -37,12 +42,17 @@ from typing import Any
 from commodities.power.delivery import EEX_GERMANY, month
 from commodities.power.prices import average_price, capture_price
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a file, only tools/ would be on the path
+from tools.complete import complete, completeness
+
 RECORD = Path(__file__).resolve().parent.parent / "checks" / "market_value.json"
 DOWNLOAD = "https://www.netztransparenz.de/DesktopModules/LotesCharts/CsvDownloadHandler.ashx"
 FIRST = dt.date(2015, 1, 1)  # the first month under the method of EEG 2014, which this follows
 QUARTER_HOURS = dt.date(2025, 10, 1)
 # Corrections they announced, as they announced them: the value first published, and the corrected one.
 CORRECTED = {"2026-05": ("3.163", "3.296")}
+# Months they have not published in full, with the reason. None, so far.
+EXCLUDED: dict[str, str] = {}
 GERMAN_MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 STATISTICS = "https://lotes-UNB-svc-netzt.corp.transmission-it.de/StatistikApi/"
 TSOS = ["50Hertz", "Amprion", "TenneT TSO", "TransnetBW"]
@@ -105,13 +115,12 @@ def number(text: str) -> Decimal | None:
     return Decimal(text.strip().replace(",", ".")) if text.strip() else None
 
 
-def published(last: dt.date) -> tuple[dict[str, Decimal | None], dict[str, Decimal | None]]:
-    """Their average spot price and market value for solar for each month, by "2026-05". They give a year at a time.
+def published(last: dt.date) -> list[tuple[str, Decimal | None, Decimal | None]]:
+    """Each month they give, as "2026-05", with their average spot price and market value for solar. A year at a time.
 
     Until 2020 the average was EPEX Spot's, and they called it so. Since 2021 it is the spot price of EEG § 3 Nr. 42a.
     """
-    spot: dict[str, Decimal | None] = {}
-    solar: dict[str, Decimal | None] = {}
+    found: list[tuple[str, Decimal | None, Decimal | None]] = []
     for year in range(FIRST.year, last.year + 1):
         rows = download(VALUES, dt.date(year, 1, 1), dt.date(year + 1, 1, 1))
         header = next(row for row in rows if row[0].startswith("Alle Werte"))
@@ -121,9 +130,8 @@ def published(last: dt.date) -> tuple[dict[str, Decimal | None], dict[str, Decim
             months.append(f"{of}-{GERMAN_MONTHS.index(word) + 1:02d}")
         averages = next(row for row in rows if row[0].startswith(("Spotmarktpreis", "Monatsmittelwert")))
         values = next(row for row in rows if row[0].strip() == "MW Solar")
-        spot |= dict(zip(months, map(number, averages[1:]), strict=True))
-        solar |= dict(zip(months, map(number, values[1:]), strict=True))
-    return spot, solar
+        found += zip(months, map(number, averages[1:]), map(number, values[1:]), strict=True)
+    return found
 
 
 def series(first: dt.date, end: dt.date) -> tuple[Series, Series]:
@@ -145,9 +153,13 @@ def series(first: dt.date, end: dt.date) -> tuple[Series, Series]:
 
 
 def compare(last: dt.date) -> dict[str, Any]:
-    spot_values, solar_values = published(last)
     months = [month(y, n) for y in range(FIRST.year, last.year + 1) for n in range(1, 13)]
     months = [days for days in months if days[-1] <= last]
+    names = [f"{days[0]:%Y-%m}" for days in months]
+    values = [(name, spot, solar) for name, spot, solar in published(last) if spot is not None and solar is not None]
+    found = completeness(names, (name for name, _, _ in values), EXCLUDED)
+    their_averages = {name: spot for name, spot, _ in values}
+    their_values = {name: solar for name, _, solar in values}
     end = last + dt.timedelta(days=1)
     cuts = {dt.date(year, 1, 1) for year in range(FIRST.year, last.year + 1)} | {QUARTER_HOURS, end}
     prices: Series = {}
@@ -156,18 +168,20 @@ def compare(last: dt.date) -> dict[str, Any]:
         more_prices, more_solar = series(begin, until)
         prices |= more_prices
         solar |= more_solar
-    result: dict[str, Any] = {"first": str(months[0][0]), "last": str(months[-1][-1]), "months": len(months)}
-    result["compared"] = 0
-    result |= {"unpublished": [], "differ": {}, "average_differ": {}, "below_zero": {}, "corrected": {}}
-    for days in months:
-        name = f"{days[0]:%Y-%m}"
+    result: dict[str, Any] = {"first": str(months[0][0]), "last": str(months[-1][-1])} | found
+    result |= {"inputs missing": [], "differ": {}, "average_differ": {}, "below_zero": {}, "corrected": {}, "ours": {}}
+    result |= {"inputs": {}, "published": {}}
+    for days, name in zip(months, names, strict=True):
+        if name not in their_values:
+            continue
+        theirs, their_average = their_values[name], their_averages[name]
         minutes = 15 if days[0] >= QUARTER_HOURS else 60
         base = EEX_GERMANY.base(days)
-        theirs, their_average = solar_values.get(name), spot_values.get(name)
-        if theirs is None or their_average is None:
-            result["unpublished"].append(f"{name}: no published value")
-            continue
         generated = [(period.start, solar.get(period.start)) for period in base.split(minutes)]
+        result["inputs"][name] = digest(
+            f"{at.isoformat()} {plain(prices.get(at))} {plain(mwh)}" for at, mwh in generated
+        )
+        result["published"][name] = digest([f"{plain(their_average)} {plain(theirs)}"])
         # capture_price refuses generation below zero. Their extrapolation has some: see CHECKS.md.
         if below := [str(at) for at, mwh in generated if mwh is not None and mwh < 0]:
             generated = [(at, max(mwh, Decimal(0)) if mwh is not None else None) for at, mwh in generated]
@@ -176,10 +190,10 @@ def compare(last: dt.date) -> dict[str, Any]:
                 base, prices.items(), [(at, m) for at, m in generated if m is not None], minutes=minutes
             )
             our_average = average_price(base, prices.items(), minutes=minutes)
-        except ValueError as error:  # an input they have not published in full
-            result["unpublished"].append(f"{name}: {error}")
+        except ValueError as error:  # a value they have published, from inputs they have not published in full
+            result["inputs missing"].append(f"{name}: {error}")
             continue
-        result["compared"] += 1
+        result["ours"][name] = [str(round(ours, 5)), str(round(our_average, 5))]
         if abs(ours - theirs) > Decimal("0.0005"):
             result["differ"][name] = [str(round(ours, 5)), str(theirs)]
         if abs(our_average - their_average) > Decimal("0.0005"):
@@ -192,16 +206,54 @@ def compare(last: dt.date) -> dict[str, Any]:
     return result
 
 
+def plain(value: Decimal | None) -> str:
+    """A number written one way only, whatever zeros it came with."""
+    return "none" if value is None else f"{value.normalize():f}"
+
+
+def digest(lines: Iterable[str]) -> str:
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
+def since_the_record(result: dict[str, Any], recorded: dict[str, Any]) -> dict[str, Any]:
+    """What has changed since we recorded: what we see, not whose fault it is.
+
+    Our answer can change because the library did, or because they revised the prices or the generation. The sha256 of
+    the inputs tells those apart. Their value can change because they corrected it.
+    """
+
+    def changed(field: str) -> set[str]:
+        return {name for name, now in result[field].items() if recorded.get(field, {}).get(name, now) != now}
+
+    inputs = recorded.get("inputs", {})
+    return {
+        "our answer changed since the record": {
+            name: "no inputs recorded"
+            if name not in inputs
+            else "its inputs changed too"
+            if name in changed("inputs")
+            else "its inputs are as recorded"
+            for name in sorted(changed("ours"))
+        },
+        "their published value changed since the record": sorted(changed("published")),
+        "ours and theirs disagree": sorted(result["differ"].keys() | result["average_differ"].keys()),
+    }
+
+
+def passed(result: dict[str, Any]) -> bool:
+    return complete(result) and not (result["inputs missing"] or result["differ"] or result["average_differ"])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare our capture price with Germany's market value for solar.")
     parser.add_argument("last", nargs="?", help="the last month, such as 2026-11")
-    given = parser.parse_args().last or json.loads(RECORD.read_text(encoding="utf-8"))["results"]["last"][:7]
+    recorded = json.loads(RECORD.read_text(encoding="utf-8"))["results"]
+    given = parser.parse_args().last or recorded["last"][:7]
     year, number_of_month = map(int, given.split("-"))
     result = compare(month(year, number_of_month)[-1])
+    result["since the record"] = since_the_record(result, recorded)
     print(json.dumps(result, indent=1, ensure_ascii=False))
-    # A month left out fails the run too, or a run that compared nothing would pass.
-    complete = result["compared"] == result["months"] and not result["unpublished"]
-    return 0 if complete and not result["differ"] and not result["average_differ"] else 1
+    return 0 if passed(result) else 1
 
 
 if __name__ == "__main__":
