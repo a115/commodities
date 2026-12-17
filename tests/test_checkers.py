@@ -134,18 +134,46 @@ def test_market_value(monkeypatch: pytest.MonkeyPatch) -> None:
     assert netztransparenz(monkeypatch, both)["excluded but compared"] == ["2024-02"]
 
 
-def test_market_value_says_whose_change_a_difference_is() -> None:
+def test_market_value_says_what_changed_since_the_record() -> None:
+    ours = {"2024-01": ["10", "10"], "2024-02": ["9", "10"], "2024-03": ["8", "10"], "2024-04": ["7", "10"]}
     result = {
-        "ours": {"2024-01": ["10", "10"], "2024-02": ["9", "10"], "2024-03": ["8", "10"]},
-        "differ": {"2024-01": [], "2024-02": []},
-        "average_differ": {},
+        "ours": ours,
+        "inputs": {"2024-01": "a", "2024-02": "b", "2024-03": "changed", "2024-04": "d"},
+        "published": {"2024-01": "changed", "2024-02": "b", "2024-03": "c", "2024-04": "d"},
+        "differ": {"2024-01": []},
+        "average_differ": {"2024-03": []},
     }
-    recorded = {"2024-01": ["10", "10"], "2024-02": ["10", "10"], "2024-03": ["10", "10"]}
+    recorded = {
+        "ours": {key: ["10", "10"] for key in ours},
+        "inputs": {"2024-01": "a", "2024-02": "b", "2024-03": "c"},
+        "published": {"2024-01": "a", "2024-02": "b", "2024-03": "c", "2024-04": "d"},
+    }
     assert check_market_value.since_the_record(result, recorded) == {
-        "their figures changed": ["2024-01"],
-        "our answers changed": ["2024-02"],
-        "inputs and value changed together": ["2024-03"],
+        "our answer changed since the record": {
+            "2024-02": "its inputs are as recorded",
+            "2024-03": "its inputs changed too",
+            "2024-04": "no inputs recorded",
+        },
+        "their published value changed since the record": ["2024-01"],
+        "ours and theirs disagree": ["2024-01", "2024-03"],
     }
+    assert (
+        check_market_value.since_the_record(result | {"differ": {}, "average_differ": {}}, result)[
+            "ours and theirs disagree"
+        ]
+        == []
+    )
+
+
+def test_market_value_hashes_what_it_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    both = [(name, TEN, TEN) for name in MONTHS]
+    first = netztransparenz(monkeypatch, both)
+    assert first["inputs"].keys() == first["published"].keys() == set(MONTHS)
+    again = netztransparenz(monkeypatch, [(name, Decimal("10.000"), TEN) for name in MONTHS])
+    assert again["published"] == first["published"]  # the same number, written another way
+    revised = netztransparenz(monkeypatch, [both[0], (MONTHS[1], TEN, Decimal(11))])
+    assert revised["published"]["2024-01"] == first["published"]["2024-01"]
+    assert revised["published"]["2024-02"] != first["published"]["2024-02"]
 
 
 # EEX's final prices: German base for March 2026, every quarter hour at 10.
@@ -155,22 +183,48 @@ QUARTERS = {period.start: TEN for period in EEX_GERMANY.base(month(2026, 3)).spl
 
 
 def eex(rows: list[tuple[str, str, Decimal]], prices: dict[dt.datetime, Decimal] = QUARTERS) -> dict[str, Any]:
-    return check_eex_prices.compare(MARCH, {"2026-03": rows}, {"DE-LU": prices})
+    return check_eex_prices.compare(MARCH, {"2026-03": rows}, {"DE-LU": prices, "AT": QUARTERS})
 
 
 def test_eex_prices(monkeypatch: pytest.MonkeyPatch) -> None:
-    german = ("German", "Base", Decimal("10.00"))
-    assert passes(eex([german]))
+    monkeypatch.setattr(check_eex_prices, "EXPECTED", ["2026-03 German Base", "2026-03 German Peak"])
+    monkeypatch.setattr(check_eex_prices, "EXCLUDED", {})
+    base, peak = ("German", "Base", Decimal("10.00")), ("German", "Peak", Decimal("10.00"))
+    assert passes(eex([base, peak]))
+    assert eex([base])["missing"] == ["2026-03 German Peak"]  # a reading of the notice that loses a contract
     gap = dict(list(QUARTERS.items())[1:])
-    assert eex([german], gap)["missing"] == ["2026-03 German Base"]
-    assert eex([german, german])["repeated"] == ["2026-03 German Base"]
+    assert eex([base, peak], gap)["missing"] == ["2026-03 German Base"]  # the first quarter hour is not peak
+    assert eex([base, peak, base])["repeated"] == ["2026-03 German Base"]
     assert not passes(eex([]))
-    assert eex([("German", "Base", Decimal("10.01"))])["differ"]
-    assert eex([german, ("Italian", "Base", TEN)])["not compared"] == ["Italian"]
+    assert eex([("German", "Base", Decimal("10.01")), peak])["differ"]
+    assert eex([base, peak, ("Austrian", "Base", Decimal("10.00"))])["not expected"] == ["2026-03 Austrian Base"]
+    assert eex([base, peak, ("Italian", "Base", TEN)])["not compared"] == ["Italian"]
+    assert eex([base, peak])["checked only against what the notice lists"] == []
+    monkeypatch.setattr(check_eex_prices, "EXPECTED", ["2026-03 German Peak"])
     monkeypatch.setattr(check_eex_prices, "EXCLUDED", {"2026-03 German Base": "not published"})
-    assert eex([german], gap)["excluded"] == {"2026-03 German Base": "not published"}
-    assert passes(eex([german, ("German", "Peak", Decimal("10.00"))], gap))  # the first quarter hour is not peak
-    assert eex([german])["excluded but compared"] == ["2026-03 German Base"]
+    assert passes(eex([base, peak], gap))
+    assert eex([base, peak], gap)["excluded"] == {"2026-03 German Base": "not published"}
+    assert eex([base, peak])["excluded but compared"] == ["2026-03 German Base"]
+
+
+def test_eex_prices_after_the_manifest(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(check_eex_prices, "EXPECTED", ["2026-03 German Base"])
+    monkeypatch.setattr(check_eex_prices, "EXCLUDED", {})
+    april = month(2026, 4)
+    hours = {period.start: TEN for period in EEX_GERMANY.base(april).split(15)}
+    found = check_eex_prices.compare(
+        {"2026-04": april}, {"2026-04": [("German", "Base", Decimal("10.00"))]}, {"DE-LU": hours}
+    )
+    assert passes(found)
+    assert found["checked only against what the notice lists"] == ["2026-04"]
+
+
+def test_eex_manifest(tmp_path: Any) -> None:
+    compared, excluded = check_eex_prices.manifest()
+    assert (len(compared), len(excluded), len(set(compared) | excluded.keys())) == (506, 10, 516)
+    file = tmp_path / "manifest.txt"
+    file.write_text("# a note\n2026-03 German Base\n\n2026-03 Swiss Base: no prices\n", encoding="utf-8")
+    assert check_eex_prices.manifest(file) == (["2026-03 German Base"], {"2026-03 Swiss Base": "no prices"})
 
 
 # Delivery hours: two days in Germany, and NESO's blocks over two days.

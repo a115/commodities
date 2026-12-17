@@ -11,8 +11,10 @@ to see which of them EEX means.
 Not compared, because energy-charts.info doesn't have the prices: Britain, Italy, Japan and the Nordic system price.
 
 It takes about five minutes, because energy-charts.info limits how fast it answers. It prints what it compared, but not
-the prices, which are not ours to publish. Every price that EEX lists for a country in AREAS must be compared once,
-unless it is in EXCLUDED with its reason. It fails if anything differs, if it can't read a notice, or if a price is
+the prices, which are not ours to publish. For the months in `checks/eex_contracts.txt`, every price listed there must
+be compared once, unless it has a reason there, so that a change to EEX's notices or to our reading of them fails. For a
+later month, every price that EEX's notice lists for a country in AREAS must be compared once, and the output says that
+it was checked only against the notice. It fails if anything differs, if it can't read a notice, or if a price is
 missing, repeated or not expected. Nothing is saved.
 """
 
@@ -74,20 +76,19 @@ OTHER_CLOCKS = {
     "Nordic Finland": "Europe/Helsinki",
     "Romanian": "Europe/Bucharest",
 }
-# Final prices we can't compare: energy-charts.info lacks some of the auction's prices. Seen on 16 December 2026.
-NO_21_NOVEMBER = "energy-charts.info has no auction prices for 21 November 2026"
-EXCLUDED = {
-    "2026-10 Irish SEM Base": "energy-charts.info has no auction prices for 29 October 2026",
-    "2026-11 Croatian Base": NO_21_NOVEMBER,
-    "2026-11 Dutch Base": NO_21_NOVEMBER,
-    "2026-11 French Base": NO_21_NOVEMBER,
-    "2026-11 Greek Base": NO_21_NOVEMBER,
-    "2026-11 Hungarian Base": NO_21_NOVEMBER,
-    "2026-11 Romanian Base": NO_21_NOVEMBER,
-    "2026-11 Slovakian Base": NO_21_NOVEMBER,
-    "2026-11 Swiss Base": "energy-charts.info lacks 219 of the 2,880 Swiss quarter hours in November 2026",
-    "2026-11 Swiss Peak": "energy-charts.info lacks 72 of the 1,008 Swiss peak quarter hours in November 2026",
-}
+# Every final price we compare for the months it covers, and those we can't, with the reason.
+MANIFEST = Path(__file__).resolve().parent.parent / "checks" / "eex_contracts.txt"
+
+
+def manifest(path: Path = MANIFEST) -> tuple[list[str], dict[str, str]]:
+    """The final prices to compare, and those left out with their reasons, as "2026-11 Swiss Base"."""
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+    compared = [line for line in lines if ": " not in line]
+    excluded = dict(line.split(": ", 1) for line in lines if ": " in line)
+    return compared, excluded
+
+
+EXPECTED, EXCLUDED = manifest()
 ROW = re.compile(
     r"^\s*(\S.*?) (Base|Peak|Mon-Sun Peak)\s+\w{4}\s+\w{3} (?:20)?\d\d\s+EUR\s+(-?[\d,]*\.\d\d)\s*$", re.MULTILINE
 )
@@ -182,8 +183,13 @@ def compare(
                     local["would also match on the local clock"] += (
                         average(hours_of(clock, shape, on), prices[code]) == final
                     )
-    expected = [f"{name} {area} {shape}" for name, rows in notices.items() for area, shape, _ in rows if area in AREAS]
+    covered = {key[:7] for key in [*EXPECTED, *EXCLUDED]}
+    later = [name for name in listed if name not in covered]
+    expected = [key for key in [*EXPECTED, *EXCLUDED] if key[:7] in listed] + [
+        f"{name} {area} {shape}" for name in later for area, shape, _ in notices[name] if area in AREAS
+    ]
     return {
+        "checked only against what the notice lists": later,
         "months": list(listed),
         "by shape": sum((by_shape for by_shape in count.values()), Counter()),
         "by country": count,

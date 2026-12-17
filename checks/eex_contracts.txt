@@ -1,0 +1,519 @@
+# The final prices that tools/check_eex_prices.py compares for these months: one a line, as month, country, shape.
+# 506 are compared. The ten with a reason after a colon can't be: energy-charts.info lacks some auction prices.
+# Taken from the comparison of 16 December 2026, so that a change to EEX's notices or to our reading of them fails.
+2025-12 Austrian Base
+2025-12 Austrian Peak
+2025-12 Belgian Base
+2025-12 Bulgarian Base
+2025-12 Croatian Base
+2025-12 Croatian Peak
+2025-12 Czech Base
+2025-12 Czech Peak
+2025-12 Dutch Base
+2025-12 Dutch Peak
+2025-12 French Base
+2025-12 French Peak
+2025-12 German Base
+2025-12 German Peak
+2025-12 Greek Base
+2025-12 Hungarian Base
+2025-12 Hungarian Peak
+2025-12 Irish SEM Base
+2025-12 Polish Base
+2025-12 Polish Peak
+2025-12 Romanian Base
+2025-12 Romanian Peak
+2025-12 Serbian Base
+2025-12 Slovakian Base
+2025-12 Slovakian Peak
+2025-12 Slovenian Base
+2025-12 Slovenian Peak
+2025-12 Spanish Base
+2025-12 Spanish Mon-Sun Peak
+2025-12 Swiss Base
+2025-12 Swiss Peak
+2025-12 Nordic DK1 Base
+2025-12 Nordic DK2 Base
+2025-12 Nordic Finland Base
+2025-12 Nordic NO1 Base
+2025-12 Nordic NO2 Base
+2025-12 Nordic NO3 Base
+2025-12 Nordic NO4 Base
+2025-12 Nordic NO5 Base
+2025-12 Nordic SE1 Base
+2025-12 Nordic SE2 Base
+2025-12 Nordic SE3 Base
+2025-12 Nordic SE4 Base
+2026-01 Austrian Base
+2026-01 Austrian Peak
+2026-01 Belgian Base
+2026-01 Bulgarian Base
+2026-01 Croatian Base
+2026-01 Croatian Peak
+2026-01 Czech Base
+2026-01 Czech Peak
+2026-01 Dutch Base
+2026-01 Dutch Peak
+2026-01 French Base
+2026-01 French Peak
+2026-01 German Base
+2026-01 German Peak
+2026-01 Greek Base
+2026-01 Hungarian Base
+2026-01 Hungarian Peak
+2026-01 Irish SEM Base
+2026-01 Polish Base
+2026-01 Polish Peak
+2026-01 Romanian Base
+2026-01 Romanian Peak
+2026-01 Serbian Base
+2026-01 Slovakian Base
+2026-01 Slovakian Peak
+2026-01 Slovenian Base
+2026-01 Slovenian Peak
+2026-01 Spanish Base
+2026-01 Spanish Mon-Sun Peak
+2026-01 Swiss Base
+2026-01 Swiss Peak
+2026-01 Nordic DK1 Base
+2026-01 Nordic DK2 Base
+2026-01 Nordic Finland Base
+2026-01 Nordic NO1 Base
+2026-01 Nordic NO2 Base
+2026-01 Nordic NO3 Base
+2026-01 Nordic NO4 Base
+2026-01 Nordic NO5 Base
+2026-01 Nordic SE1 Base
+2026-01 Nordic SE2 Base
+2026-01 Nordic SE3 Base
+2026-01 Nordic SE4 Base
+2026-02 Austrian Base
+2026-02 Austrian Peak
+2026-02 Belgian Base
+2026-02 Bulgarian Base
+2026-02 Croatian Base
+2026-02 Croatian Peak
+2026-02 Czech Base
+2026-02 Czech Peak
+2026-02 Dutch Base
+2026-02 Dutch Peak
+2026-02 French Base
+2026-02 French Peak
+2026-02 German Base
+2026-02 German Peak
+2026-02 Greek Base
+2026-02 Hungarian Base
+2026-02 Hungarian Peak
+2026-02 Irish SEM Base
+2026-02 Polish Base
+2026-02 Polish Peak
+2026-02 Romanian Base
+2026-02 Romanian Peak
+2026-02 Serbian Base
+2026-02 Slovakian Base
+2026-02 Slovakian Peak
+2026-02 Slovenian Base
+2026-02 Slovenian Peak
+2026-02 Spanish Base
+2026-02 Spanish Mon-Sun Peak
+2026-02 Swiss Base
+2026-02 Swiss Peak
+2026-02 Nordic DK1 Base
+2026-02 Nordic DK2 Base
+2026-02 Nordic Finland Base
+2026-02 Nordic NO1 Base
+2026-02 Nordic NO2 Base
+2026-02 Nordic NO3 Base
+2026-02 Nordic NO4 Base
+2026-02 Nordic NO5 Base
+2026-02 Nordic SE1 Base
+2026-02 Nordic SE2 Base
+2026-02 Nordic SE3 Base
+2026-02 Nordic SE4 Base
+2026-03 Austrian Base
+2026-03 Austrian Peak
+2026-03 Belgian Base
+2026-03 Bulgarian Base
+2026-03 Croatian Base
+2026-03 Croatian Peak
+2026-03 Czech Base
+2026-03 Czech Peak
+2026-03 Dutch Base
+2026-03 Dutch Peak
+2026-03 French Base
+2026-03 French Peak
+2026-03 German Base
+2026-03 German Peak
+2026-03 Greek Base
+2026-03 Hungarian Base
+2026-03 Hungarian Peak
+2026-03 Irish SEM Base
+2026-03 Polish Base
+2026-03 Polish Peak
+2026-03 Romanian Base
+2026-03 Romanian Peak
+2026-03 Serbian Base
+2026-03 Slovakian Base
+2026-03 Slovakian Peak
+2026-03 Slovenian Base
+2026-03 Slovenian Peak
+2026-03 Spanish Base
+2026-03 Spanish Mon-Sun Peak
+2026-03 Swiss Base
+2026-03 Swiss Peak
+2026-03 Nordic DK1 Base
+2026-03 Nordic DK2 Base
+2026-03 Nordic Finland Base
+2026-03 Nordic NO1 Base
+2026-03 Nordic NO2 Base
+2026-03 Nordic NO3 Base
+2026-03 Nordic NO4 Base
+2026-03 Nordic NO5 Base
+2026-03 Nordic SE1 Base
+2026-03 Nordic SE2 Base
+2026-03 Nordic SE3 Base
+2026-03 Nordic SE4 Base
+2026-04 Austrian Base
+2026-04 Austrian Peak
+2026-04 Belgian Base
+2026-04 Bulgarian Base
+2026-04 Croatian Base
+2026-04 Croatian Peak
+2026-04 Czech Base
+2026-04 Czech Peak
+2026-04 Dutch Base
+2026-04 Dutch Peak
+2026-04 French Base
+2026-04 French Peak
+2026-04 German Base
+2026-04 German Peak
+2026-04 Greek Base
+2026-04 Hungarian Base
+2026-04 Hungarian Peak
+2026-04 Irish SEM Base
+2026-04 Polish Base
+2026-04 Polish Peak
+2026-04 Romanian Base
+2026-04 Romanian Peak
+2026-04 Serbian Base
+2026-04 Slovakian Base
+2026-04 Slovakian Peak
+2026-04 Slovenian Base
+2026-04 Slovenian Peak
+2026-04 Spanish Base
+2026-04 Spanish Mon-Sun Peak
+2026-04 Swiss Base
+2026-04 Swiss Peak
+2026-04 Nordic DK1 Base
+2026-04 Nordic DK2 Base
+2026-04 Nordic Finland Base
+2026-04 Nordic NO1 Base
+2026-04 Nordic NO2 Base
+2026-04 Nordic NO3 Base
+2026-04 Nordic NO4 Base
+2026-04 Nordic NO5 Base
+2026-04 Nordic SE1 Base
+2026-04 Nordic SE2 Base
+2026-04 Nordic SE3 Base
+2026-04 Nordic SE4 Base
+2026-05 Austrian Base
+2026-05 Austrian Peak
+2026-05 Belgian Base
+2026-05 Bulgarian Base
+2026-05 Croatian Base
+2026-05 Croatian Peak
+2026-05 Czech Base
+2026-05 Czech Peak
+2026-05 Dutch Base
+2026-05 Dutch Peak
+2026-05 French Base
+2026-05 French Peak
+2026-05 German Base
+2026-05 German Peak
+2026-05 Greek Base
+2026-05 Hungarian Base
+2026-05 Hungarian Peak
+2026-05 Irish SEM Base
+2026-05 Polish Base
+2026-05 Polish Peak
+2026-05 Romanian Base
+2026-05 Romanian Peak
+2026-05 Serbian Base
+2026-05 Slovakian Base
+2026-05 Slovakian Peak
+2026-05 Slovenian Base
+2026-05 Slovenian Peak
+2026-05 Spanish Base
+2026-05 Spanish Mon-Sun Peak
+2026-05 Swiss Base
+2026-05 Swiss Peak
+2026-05 Nordic DK1 Base
+2026-05 Nordic DK2 Base
+2026-05 Nordic Finland Base
+2026-05 Nordic NO1 Base
+2026-05 Nordic NO2 Base
+2026-05 Nordic NO3 Base
+2026-05 Nordic NO4 Base
+2026-05 Nordic NO5 Base
+2026-05 Nordic SE1 Base
+2026-05 Nordic SE2 Base
+2026-05 Nordic SE3 Base
+2026-05 Nordic SE4 Base
+2026-06 Austrian Base
+2026-06 Austrian Peak
+2026-06 Belgian Base
+2026-06 Bulgarian Base
+2026-06 Croatian Base
+2026-06 Croatian Peak
+2026-06 Czech Base
+2026-06 Czech Peak
+2026-06 Dutch Base
+2026-06 Dutch Peak
+2026-06 French Base
+2026-06 French Peak
+2026-06 German Base
+2026-06 German Peak
+2026-06 Greek Base
+2026-06 Hungarian Base
+2026-06 Hungarian Peak
+2026-06 Irish SEM Base
+2026-06 Polish Base
+2026-06 Polish Peak
+2026-06 Romanian Base
+2026-06 Romanian Peak
+2026-06 Serbian Base
+2026-06 Slovakian Base
+2026-06 Slovakian Peak
+2026-06 Slovenian Base
+2026-06 Slovenian Peak
+2026-06 Spanish Base
+2026-06 Spanish Mon-Sun Peak
+2026-06 Swiss Base
+2026-06 Swiss Peak
+2026-06 Nordic DK1 Base
+2026-06 Nordic DK2 Base
+2026-06 Nordic Finland Base
+2026-06 Nordic NO1 Base
+2026-06 Nordic NO2 Base
+2026-06 Nordic NO3 Base
+2026-06 Nordic NO4 Base
+2026-06 Nordic NO5 Base
+2026-06 Nordic SE1 Base
+2026-06 Nordic SE2 Base
+2026-06 Nordic SE3 Base
+2026-06 Nordic SE4 Base
+2026-07 Austrian Base
+2026-07 Austrian Peak
+2026-07 Belgian Base
+2026-07 Bulgarian Base
+2026-07 Croatian Base
+2026-07 Croatian Peak
+2026-07 Czech Base
+2026-07 Czech Peak
+2026-07 Dutch Base
+2026-07 Dutch Peak
+2026-07 French Base
+2026-07 French Peak
+2026-07 German Base
+2026-07 German Peak
+2026-07 Greek Base
+2026-07 Hungarian Base
+2026-07 Hungarian Peak
+2026-07 Irish SEM Base
+2026-07 Polish Base
+2026-07 Polish Peak
+2026-07 Romanian Base
+2026-07 Romanian Peak
+2026-07 Serbian Base
+2026-07 Slovakian Base
+2026-07 Slovakian Peak
+2026-07 Slovenian Base
+2026-07 Slovenian Peak
+2026-07 Spanish Base
+2026-07 Spanish Mon-Sun Peak
+2026-07 Swiss Base
+2026-07 Swiss Peak
+2026-07 Nordic DK1 Base
+2026-07 Nordic DK2 Base
+2026-07 Nordic Finland Base
+2026-07 Nordic NO1 Base
+2026-07 Nordic NO2 Base
+2026-07 Nordic NO3 Base
+2026-07 Nordic NO4 Base
+2026-07 Nordic NO5 Base
+2026-07 Nordic SE1 Base
+2026-07 Nordic SE2 Base
+2026-07 Nordic SE3 Base
+2026-07 Nordic SE4 Base
+2026-08 Austrian Base
+2026-08 Austrian Peak
+2026-08 Belgian Base
+2026-08 Bulgarian Base
+2026-08 Croatian Base
+2026-08 Croatian Peak
+2026-08 Czech Base
+2026-08 Czech Peak
+2026-08 Dutch Base
+2026-08 Dutch Peak
+2026-08 French Base
+2026-08 French Peak
+2026-08 German Base
+2026-08 German Peak
+2026-08 Greek Base
+2026-08 Hungarian Base
+2026-08 Hungarian Peak
+2026-08 Irish SEM Base
+2026-08 Polish Base
+2026-08 Polish Peak
+2026-08 Romanian Base
+2026-08 Romanian Peak
+2026-08 Serbian Base
+2026-08 Slovakian Base
+2026-08 Slovakian Peak
+2026-08 Slovenian Base
+2026-08 Slovenian Peak
+2026-08 Spanish Base
+2026-08 Spanish Mon-Sun Peak
+2026-08 Swiss Base
+2026-08 Swiss Peak
+2026-08 Nordic DK1 Base
+2026-08 Nordic DK2 Base
+2026-08 Nordic Finland Base
+2026-08 Nordic NO1 Base
+2026-08 Nordic NO2 Base
+2026-08 Nordic NO3 Base
+2026-08 Nordic NO4 Base
+2026-08 Nordic NO5 Base
+2026-08 Nordic SE1 Base
+2026-08 Nordic SE2 Base
+2026-08 Nordic SE3 Base
+2026-08 Nordic SE4 Base
+2026-09 Austrian Base
+2026-09 Austrian Peak
+2026-09 Belgian Base
+2026-09 Bulgarian Base
+2026-09 Croatian Base
+2026-09 Croatian Peak
+2026-09 Czech Base
+2026-09 Czech Peak
+2026-09 Dutch Base
+2026-09 Dutch Peak
+2026-09 French Base
+2026-09 French Peak
+2026-09 German Base
+2026-09 German Peak
+2026-09 Greek Base
+2026-09 Hungarian Base
+2026-09 Hungarian Peak
+2026-09 Irish SEM Base
+2026-09 Polish Base
+2026-09 Polish Peak
+2026-09 Romanian Base
+2026-09 Romanian Peak
+2026-09 Serbian Base
+2026-09 Slovakian Base
+2026-09 Slovakian Peak
+2026-09 Slovenian Base
+2026-09 Slovenian Peak
+2026-09 Spanish Base
+2026-09 Spanish Mon-Sun Peak
+2026-09 Swiss Base
+2026-09 Swiss Peak
+2026-09 Nordic DK1 Base
+2026-09 Nordic DK2 Base
+2026-09 Nordic Finland Base
+2026-09 Nordic NO1 Base
+2026-09 Nordic NO2 Base
+2026-09 Nordic NO3 Base
+2026-09 Nordic NO4 Base
+2026-09 Nordic NO5 Base
+2026-09 Nordic SE1 Base
+2026-09 Nordic SE2 Base
+2026-09 Nordic SE3 Base
+2026-09 Nordic SE4 Base
+2026-10 Austrian Base
+2026-10 Austrian Peak
+2026-10 Belgian Base
+2026-10 Bulgarian Base
+2026-10 Croatian Base
+2026-10 Croatian Peak
+2026-10 Czech Base
+2026-10 Czech Peak
+2026-10 Dutch Base
+2026-10 Dutch Peak
+2026-10 French Base
+2026-10 French Peak
+2026-10 German Base
+2026-10 German Peak
+2026-10 Greek Base
+2026-10 Hungarian Base
+2026-10 Hungarian Peak
+2026-10 Irish SEM Base: energy-charts.info has no auction prices for 29 October 2026
+2026-10 Polish Base
+2026-10 Polish Peak
+2026-10 Romanian Base
+2026-10 Romanian Peak
+2026-10 Serbian Base
+2026-10 Slovakian Base
+2026-10 Slovakian Peak
+2026-10 Slovenian Base
+2026-10 Slovenian Peak
+2026-10 Spanish Base
+2026-10 Spanish Mon-Sun Peak
+2026-10 Swiss Base
+2026-10 Swiss Peak
+2026-10 Nordic DK1 Base
+2026-10 Nordic DK2 Base
+2026-10 Nordic Finland Base
+2026-10 Nordic NO1 Base
+2026-10 Nordic NO2 Base
+2026-10 Nordic NO3 Base
+2026-10 Nordic NO4 Base
+2026-10 Nordic NO5 Base
+2026-10 Nordic SE1 Base
+2026-10 Nordic SE2 Base
+2026-10 Nordic SE3 Base
+2026-10 Nordic SE4 Base
+2026-11 Austrian Base
+2026-11 Austrian Peak
+2026-11 Belgian Base
+2026-11 Bulgarian Base
+2026-11 Croatian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Croatian Peak
+2026-11 Czech Base
+2026-11 Czech Peak
+2026-11 Dutch Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Dutch Peak
+2026-11 French Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 French Peak
+2026-11 German Base
+2026-11 German Peak
+2026-11 Greek Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Hungarian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Hungarian Peak
+2026-11 Irish SEM Base
+2026-11 Polish Base
+2026-11 Polish Peak
+2026-11 Romanian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Romanian Peak
+2026-11 Serbian Base
+2026-11 Slovakian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Slovakian Peak
+2026-11 Slovenian Base
+2026-11 Slovenian Peak
+2026-11 Spanish Base
+2026-11 Spanish Mon-Sun Peak
+2026-11 Swiss Base: energy-charts.info lacks 219 of the 2,880 Swiss quarter hours in November 2026
+2026-11 Swiss Peak: energy-charts.info lacks 72 of the 1,008 Swiss peak quarter hours in November 2026
+2026-11 Nordic DK1 Base
+2026-11 Nordic DK2 Base
+2026-11 Nordic Finland Base
+2026-11 Nordic NO1 Base
+2026-11 Nordic NO2 Base
+2026-11 Nordic NO3 Base
+2026-11 Nordic NO4 Base
+2026-11 Nordic NO5 Base
+2026-11 Nordic SE1 Base
+2026-11 Nordic SE2 Base
+2026-11 Nordic SE3 Base
+2026-11 Nordic SE4 Base
