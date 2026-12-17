@@ -17,13 +17,17 @@ every day, but asks anyone who collects them automatically to subscribe. So we t
 for 3 October 2025, and check its base, peak and solar indices for Spain and Portugal on that one day. The solar index
 is weighted by a table in OMIP's Notice 06/2006, which this script reads from the notice itself.
 
-It takes about half an hour, because it asks for one file at a time. It prints what it compared, and fails if a day,
-an index or a month that the average of the days doesn't explain differs. Nothing is saved.
+It takes about half an hour, because it asks for one file at a time. Every day of the months must be compared, and each
+of OMIP's five indices once. It prints what it compared, and fails if a day, an index or a month that the average of the
+days doesn't explain differs, or if anything is missing or repeated. OMIE publishes a day again when it corrects it:
+days published again since `checks/omie.json` are listed apart, so that a change of theirs isn't taken for one of ours.
+Nothing is saved.
 """
 
 from __future__ import annotations
 
 import argparse
+import calendar
 import datetime as dt
 import io
 import json
@@ -35,6 +39,7 @@ import zipfile
 from collections.abc import Iterable
 from decimal import Decimal
 from html import unescape
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -43,7 +48,11 @@ from zoneinfo import ZoneInfo
 from commodities.power.delivery import OMIP_IBERIA, month
 from commodities.power.prices import average_price, implied_price
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a file, only tools/ would be on the path
+from tools.complete import complete, completeness
+
 # Every clock change since OMIE's files went daily in 2023 is in these months, and so are both sides of 1 October 2025.
+RECORD = Path(__file__).resolve().parent.parent / "checks" / "omie.json"
 MONTHS = [
     "2023-03", "2023-10", "2024-03", "2024-10", "2025-03", "2025-09", "2025-10", "2025-11", "2026-03", "2026-10",
     "2026-11",
@@ -150,10 +159,11 @@ def compare_omie(names: list[str], files: dict[dt.date, str]) -> dict[str, Any]:
         daily = chart(DAILY.format(y, n))
         monthly = chart(MONTHLY.format(y))
         for zone in ZONES:
-            days_seen = results["days"].setdefault(zone, {"compared": 0, "differ": {}})
+            days_seen = results["days"].setdefault(zone, {"compared": 0, "differ": {}, "listed": []})
             for day, given in zip(listed, published(daily, zone), strict=True):
                 ours = average([day], seen, zone)
                 days_seen["compared"] += 1
+                days_seen["listed"].append(str(day))
                 if abs(ours - given) > HALF_A_CENT:
                     days_seen["differ"][str(day)] = [str(round(ours, 4)), str(given)]
             months_seen = results["months"].setdefault(zone, {"compared": 0, "differ": {}, "not explained": []})
@@ -166,6 +176,13 @@ def compare_omie(names: list[str], files: dict[dt.date, str]) -> dict[str, Any]:
                 if abs(days_alike - given) > HALF_A_CENT:
                     months_seen["not explained"].append(name)
         print(f"{name}: done", file=sys.stderr)
+    every_day = [
+        str(dt.date(int(name[:4]), int(name[5:]), day))
+        for name in names
+        for day in range(1, calendar.monthrange(int(name[:4]), int(name[5:]))[1] + 1)
+    ]
+    for zone in results["days"].values():
+        zone["days"] = completeness(every_day, zone.pop("listed"))
     results["published again"] = [
         name for day, name in sorted(files.items()) if day in seen and not name.endswith(".1")
     ]
@@ -197,7 +214,8 @@ def compare_omip(files: dict[dt.date, str]) -> dict[str, Any]:
     """OMIP's indices for 3 October 2025, a Friday in October before the clocks went back."""
     day = dt.date(2025, 10, 3)
     lines = download(OMIP_EXAMPLE.format("indexvalues")).decode("utf-8-sig").splitlines()
-    theirs = {name: Decimal(value.replace(",", ".")) for _, name, value in (line.split(";") for line in lines[1:])}
+    pairs = [(name, Decimal(value.replace(",", "."))) for _, name, value in (line.split(";") for line in lines[1:])]
+    theirs = dict(pairs)
     minutes, prices = omie_day(day, files[day])
     weights = solar_weights()["Octubre_Ver"]
     ours = {}
@@ -209,11 +227,12 @@ def compare_omip(files: dict[dt.date, str]) -> dict[str, Any]:
     ours["SPEL SOLAR"] = Decimal(sum(price * weight for price, weight in weighted)) / sum(w for _, w in weighted)
     return {
         "day": str(day),
-        "compared": sorted(ours),
+        "compared": sorted(ours.keys() & theirs.keys()),
+        "indices": completeness(ours, (name for name, _ in pairs if name in ours)),  # the file has others too
         "differ": {
             name: [str(round(value, 4)), str(theirs[name])]
             for name, value in ours.items()
-            if abs(value - theirs[name]) > HALF_A_CENT
+            if name in theirs and abs(value - theirs[name]) > HALF_A_CENT
         },
     }
 
@@ -224,10 +243,33 @@ def main() -> int:
     names = sorted(parser.parse_args().months) or MONTHS
     files = latest_files()
     results = {"omie": compare_omie(names, files), "omip": compare_omip(files)}
+    recorded = json.loads(RECORD.read_text(encoding="utf-8"))["results"]["omie"]["published again"]
+    results["since the record"] = since_the_record(results, recorded)
     print(json.dumps(results, indent=1))
-    days = [zone["differ"] for zone in results["omie"]["days"].values()]
-    months = [zone["not explained"] for zone in results["omie"]["months"].values()]
-    return 1 if any(days) or any(months) or results["omip"]["differ"] else 0
+    return 0 if passed(results) else 1
+
+
+def since_the_record(results: dict[str, Any], recorded: list[str]) -> dict[str, list[str]]:
+    """Days OMIE has published again since we recorded, and which of the days that differ are among them."""
+    again = sorted(set(results["omie"]["published again"]) - set(recorded))
+    changed = {re.sub(r"marginalpdbc_(\d{4})(\d\d)(\d\d)\.\d+", r"\1-\2-\3", name) for name in again}
+    differ = {day for zone in results["omie"]["days"].values() for day in zone["differ"]}
+    return {
+        "published again": again,
+        "days that differ in a file they changed": sorted(differ & changed),
+        "days that differ in a file as recorded": sorted(differ - changed),
+    }
+
+
+def passed(results: dict[str, Any]) -> bool:
+    days = results["omie"]["days"].values()
+    months = results["omie"]["months"].values()
+    return (
+        all(complete(zone["days"]) and not zone["differ"] for zone in days)
+        and not any(zone["not explained"] for zone in months)
+        and complete(results["omip"]["indices"])
+        and not results["omip"]["differ"]
+    )
 
 
 if __name__ == "__main__":
