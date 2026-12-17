@@ -68,7 +68,7 @@ To repeat it: `uv run python tools/check_prices.py`. [`checks/power_prices.json`
 
 ## Iberia
 
-**OMIP's hours.** OMIP's specifications give base as 00:00 to 24:00 and peak as 08:00 to 20:00 "of every week day, from Monday to Friday", in Central European time, for Spain and for Portugal alike. Its Notice 06/2006, which defines the indices that the futures settle on, says the same, and that public holidays from Monday to Friday count. Central European time here is the clock in Spain, summer time included: OMIP's own table gives 23 hours to the Sunday in March when the clocks change, and 25 to the one in October. OMIP moved to Central European time on 13 May 2016, so `OMIP_IBERIA` is for contracts since then.
+**OMIP's hours.** OMIP's specifications give base as 00:00 to 24:00 and peak as 08:00 to 20:00 "of every week day, from Monday to Friday", in Central European time, for Spain and for Portugal alike. Its Notice 06/2006, which defines the indices that the futures settle on, says the same, and that public holidays from Monday to Friday count. Central European time here is the clock in Spain, summer time included: OMIP's own table gives 23 hours to the Sunday in March when the clocks change, and 25 to the one in October. OMIP moved to Central European time on 13 May 2016, so `OMIP_IBERIA` is for contracts since then. It doesn't refuse earlier dates: it gives them today's hours, which are not the ones OMIP used before.
 
 Those are EEX's hours too, because Spain and Germany have changed their clocks together since 1980. A test checks every year from 1980 to 2031. What differs is EEX's Spanish peak, which runs from Monday to Sunday: 372 hours in March 2027 against OMIP's 276.
 
@@ -82,7 +82,7 @@ OMIE published two of these days again, 30 October and 27 November 2025, and we 
 
 **OMIE's monthly averages.** OMIE's page says that each is "the arithmetic average price of the hourly marginal prices of that month", which is what `average_price` works out. In a month when the clocks don't change, the two agree: all 3 that we compared match, for both countries. But in the 8 months when they do, the figure OMIE publishes is the average of the days' averages, in which a day of 23 or 25 hours counts as much as any other. Ours is the average of every hour, so all 16 of those figures differ, by up to 11 cents: €41.77 in Spain for March 2026 against OMIE's €41.71. The average of the days gives OMIE's figure in all 16. We found nothing from OMIE that describes it that way.
 
-Futures don't settle on that monthly figure. OMIP settles every hour of the month against that day's index, so each hour counts the same. EEX's final price for Spanish base in March 2026 is our €41.77, not OMIE's €41.71 (see [EEX's final prices](#contract-hours)).
+Futures don't settle on that monthly figure. OMIP settles every hour of the month against that day's index, so each hour counts the same. EEX's final price for Spanish base in March 2026 is our €41.77, not OMIE's €41.71 (see [EEX's final prices](#contract-hours)). For 100 MW of base in that month, 74,300 MWh, the six cents come to €4,458. A contract that names OMIE's monthly figure settles on that figure, and is right to. The mistake is to take it for the average of every hour.
 
 No month mixes hours and quarter hours: the change came on 1 October. OMIE publishes no yearly average that we found, and 2025 is the year that would mix them. For how the library puts the two together, see Germany's 2025 under [average prices](#average-prices).
 
@@ -90,7 +90,7 @@ No month mixes hours and quarter hours: the change came on 1 October. OMIE publi
 
 **What to watch for**
 
-- OMIP's Portuguese futures keep Spanish time, so their day starts at 23:00 in Lisbon. If you key Portuguese prices by the Portuguese clock, every one is an hour out. `average_price` refuses them, because the first hour then has no price.
+- OMIP's Portuguese futures keep Spanish time, so their day starts at 23:00 in Lisbon. If you key Portuguese prices by the Portuguese clock, every one is an hour out. If your prices stop where the delivery does, `average_price` refuses them, because the first hour then has no price. A longer series shifted by an hour passes: the library can't tell which clock your data provider used.
 - OMIP's peak specification lists contracts for each day from Monday to Sunday, and for weekends, though its delivery period has no hours at a weekend. We follow the delivery period: a weekend has no peak hours.
 - OMIP publishes a Portuguese peak index but lists no Portuguese peak future. `peak` still gives the hours.
 - OMIP's solar futures are not covered. Their hours are weighted, so they are not a `Delivery`. The weights are a table in the specification, one row of hours for each month, with rows of their own for the days the clocks change. With it, our average of OMIE's prices on 3 October 2025 matches OMIP's solar index to the cent too. Read period by period, the rows for the two days the clocks change put the sun an hour earlier in October, and an hour later in March, than on the days either side. We had no index for those days to check them against.
