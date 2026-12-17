@@ -1,6 +1,8 @@
 # Changes
 
-## 0.9.0, not yet released
+## 0.9.0, 17 December 2026
+
+The library is now marked Beta. Names and arguments can still change before 1.0, and this file will say when they do.
 
 Business days, in `commodities.calendars`:
 
@@ -23,6 +25,17 @@ Spanish and Portuguese power:
 - `cases/power_delivery.json` and `cases/power_prices.json` have hand-worked cases for OMIP, and `observations/omie.json` has OMIE's prices for four days, as published.
 
 OMIP's solar futures are not covered: their hours are weighted by a table, so they are not a `Delivery`. Nothing has changed in existing functions.
+
+How it is checked:
+
+- `tests/reference.py` works out the contract hours, average, volume-weighted, capture and implied prices, fixed-for-floating settlement and business days a second way: slowly, a minute at a time, on the exchange's own clock, in exact fractions, with nothing from the library. `tests/test_against_reference.py` gives both the same random inputs, and they must agree to the last digit or both refuse. They agreed on every one of 8,000 examples in a long run.
+- The comparisons in `tools/` now fail if anything is missing, given twice or not expected, or if they compared nothing, not only if a figure differs. What each one leaves out is listed with its reason. EEX's 516 contracts are listed in `checks/eex_contracts.txt`, so a notice read short fails. `checks/market_value.json` keeps our answer for each month and a hash of the inputs we read, so a later difference shows what changed: our answer, their value or the inputs.
+- `tools/break_it.py` runs the tests with the same random examples every time and no time limits, so a busy computer can't make a test fail and pass for a catch. 754 breaks: 24 went unnoticed, each with its recorded reason.
+- `CONTRIBUTING.md` sets out the four checks every release passes: cases worked out by hand, random inputs against a second way, `break_it`, and the comparisons with published figures.
+
+Not repeated for this release: `tools/check_eex_prices.py` and `tools/check_delivery.py`, because energy-charts.info returned 503 all day on 17 December 2026. They last passed on 16 and 14 December 2026; `checks/` has those runs. We will run them again when it is back. The other comparisons passed again on 17 December, and EEX's notices still list exactly the 516 contracts.
+
+Also: `capture_price`, `capture_rate` and `volume_weighted_price` say whether it is a price or a volume that is not a finite number. `SECURITY.md` says how to report a vulnerability privately. OpenSSF Scorecard checks how the repository is run, every week.
 
 ## 0.8.0, 16 December 2026
 

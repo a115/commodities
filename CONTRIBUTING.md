@@ -29,7 +29,7 @@ They check that:
 
 5. **No break that goes unnoticed without a reason.** Run `uv run python tools/break_it.py`. It breaks the library in over 500 small ways, one at a time, and lists any that no test notices. Write a test for it. If the break changes no answer and no refusal, add it to `checks/unnoticed_breaks.json` with the reason. We run this before every release.
 
-6. **A second way to the answer.** Work it out again in a test, with slow, simple code that shares nothing with the library: not its periods, its clocks, its sums or its rounding, or the two could agree because they share a mistake. Then compare the two on random inputs, with clock changes both ways, prices and volumes of different lengths, gaps, repeats, prices below zero and very large and very small numbers. Don't make the second way faster. It is only worth having because it is easy to read.
+6. **A second way to the answer.** Work it out again in a test, with slow, simple code that shares nothing with the library: not its periods, its clocks, its sums or its rounding, or the two could agree because they share a mistake. Then compare the two on random inputs, with clock changes both ways, prices and volumes of different lengths, gaps, repeats, prices below zero and very large and very small numbers. Don't make the second way faster. It is only worth having because it is easy to read. Put it in `tests/reference.py`, without importing anything from `commodities`, and the comparison in `tests/test_against_reference.py`. Check with `--hypothesis-show-statistics` that most examples get an answer rather than a refusal, and plant a mistake to see the test catch it. For a longer run: `REFERENCE_EXAMPLES=1000 uv run pytest tests/test_against_reference.py`.
 
 ## Before a release
 
