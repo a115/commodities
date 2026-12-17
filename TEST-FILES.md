@@ -43,6 +43,20 @@ The average price of a delivery, and the price of one that others add up to. A d
 
 An answer with more than 28 significant digits is rounded to 28, and a half goes to the even digit (Python's `ROUND_HALF_EVEN`). Compare as many as your system keeps.
 
+## cases/calendars.json
+
+Business days. `calendar` is a list of names: `TARGET`, `Spain` (holidays everywhere in Spain), `Madrid` or `England and Wales`. With more than one, a day is a business day only if it is one in all of them. A few cases give their own calendar instead: its `holidays`, and the `first` and `last` years it covers.
+
+| List | Given | Expect |
+|---|---|---|
+| `is_business_day` | `day` | `business_day`, true or false |
+| `add_business_days` | `day` and `business_days`, below zero to count back | `answer`. The day itself never counts |
+| `count_business_days` | `start` and `end` | `business_days` after `start`, up to and including `end` |
+| `adjust` | `day` | the day for each convention it lists: `following`, `modified following`, `preceding`, `modified preceding` and `unadjusted` |
+| `holidays` | `year` | every holiday in it, weekends included |
+| `refused` | `call`, one of the above, and what it is given | an error |
+| `calendar_refused` | `holidays`, `first` and `last` | an error: a calendar that can't be made |
+
 ## cases/gb.json
 
 | List | Given | Expect |
@@ -100,6 +114,10 @@ What Elexon published, with its own field names and figures. Use it to check a s
 | `known_differences` | One where it isn't: three instructions that come to exactly 0.1 MWh. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) explains |
 
 `stack` is the list of actions. `dmatAdjustedVolume`, `arbitrageAdjustedVolume`, `nivAdjustedVolume` and `parAdjustedVolume` are what was left of each one after small actions, arbitrage, netting and the last MWh. Elexon leaves one empty once an earlier step has removed the action. Here the numbers are numbers, not text, so read them as decimals if your language lets you. Some are rounded in the 18th place, which matters at the 0.1 MWh limit. The same page says how we read them.
+
+## observations/calendars.json
+
+What gov.uk, the BOE and the BOCM published, as `[date, name]`. `england_and_wales` has every bank holiday on gov.uk's list. `spain` has, for each year, the BOE and BOCM lists read; `national`, the days marked for every region; `madrid`, the city of Madrid's; and `easter`, the days the BOE lists call Viernes Santo and Lunes de Pascua, in any region. Keep the `attribution` lines if you copy them.
 
 ## vectors/power_delivery_hours.csv
 
