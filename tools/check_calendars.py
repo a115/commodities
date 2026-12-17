@@ -11,7 +11,9 @@
 - TARGET: its holidays come from a rule, with Easter worked out. Its Good Friday and Easter Monday must be on the days
   that Spain's lists call Viernes Santo and Lunes de Pascua, and that gov.uk calls Good Friday and Easter Monday.
 
-It prints what it compared, and fails if anything differs.
+It prints what it compared, and fails if anything differs: a holiday of theirs that is not ours, or of ours that is not
+theirs, so an empty list fails. A holiday listed twice fails too, and so does a TARGET year that no list dates Easter
+for, and a later BOCM change that names the city of Madrid.
 """
 
 from __future__ import annotations
@@ -32,6 +34,9 @@ from pathlib import Path
 from typing import Any
 
 from commodities.calendars import ENGLAND_AND_WALES, MADRID, SPAIN_NATIONAL, TARGET
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a file, only tools/ would be on the path
+from tools.complete import completeness
 
 ROOT = Path(__file__).resolve().parent.parent
 GOV_UK = "https://www.gov.uk/bank-holidays.json"
@@ -195,13 +200,24 @@ def target(easter: dict[str, list[str]], england: list[list[str]]) -> dict[str, 
 
 
 def compare(theirs: list[list[str]], mine: list[list[str]]) -> dict[str, Any]:
+    found = completeness((f"{day} {name}" for day, name in mine), (f"{day} {name}" for day, name in theirs))
     return {
-        "first": theirs[0][0],
-        "last": theirs[-1][0],
+        "first": theirs[0][0] if theirs else None,
+        "last": theirs[-1][0] if theirs else None,
         "holidays": len(theirs),
-        "differ": [f"theirs {day} {name}" for day, name in theirs if [day, name] not in mine]
-        + [f"ours {day} {name}" for day, name in mine if [day, name] not in theirs],
+        "differ": [f"theirs {each}" for each in found["not expected"]] + [f"ours {each}" for each in found["missing"]],
+        "repeated": found["repeated"],
     }
+
+
+def passed(results: dict[str, Any]) -> bool:
+    lists = [results[name] for name in ("england_and_wales", "spain_national", "madrid")]
+    return not (
+        any(found["differ"] or found["repeated"] for found in lists)
+        or results["target"]["differ"]
+        or results["target"]["years_unchecked"]
+        or results["madrid"]["changes_naming_madrid"]
+    )
 
 
 def main() -> int:
@@ -232,8 +248,7 @@ def main() -> int:
         (ROOT / "observations" / "calendars.json").write_text(
             json.dumps(observations, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
         )
-    failed = any(result["differ"] for result in results.values()) or results["madrid"]["changes_naming_madrid"]
-    return 1 if failed else 0
+    return 0 if passed(results) else 1
 
 
 def save(folder: str, results: dict[str, Any], today: str) -> None:
@@ -247,6 +262,7 @@ def save(folder: str, results: dict[str, Any], today: str) -> None:
             "madrid": "the days the BOE's lists mark for the Comunidad de Madrid, and the city's two in the BOCM's",
             "target": "Good Friday and Easter Monday, as the Spanish and British lists date them",
             "differ": "what is not the same",
+            "repeated": "holidays listed more than once",
             "years_not_in_library": "years gov.uk lists that the library does not cover yet",
             "changes_naming_madrid": "later BOCM changes to the local lists that name the city of Madrid",
             "years_unchecked": "years of TARGET's that no published list dates Easter for",

@@ -11,8 +11,11 @@ to see which of them EEX means.
 Not compared, because energy-charts.info doesn't have the prices: Britain, Italy, Japan and the Nordic system price.
 
 It takes about five minutes, because energy-charts.info limits how fast it answers. It prints what it compared, but not
-the prices, which are not ours to publish. It fails if anything differs, if it can't read a notice, or if it compared
-nothing for a country that EEX lists. Nothing is saved.
+the prices, which are not ours to publish. For the months in `checks/eex_contracts.txt`, every price listed there must
+be compared once, unless it has a reason there, so that a change to EEX's notices or to our reading of them fails. For a
+later month, every price that EEX's notice lists for a country in AREAS must be compared once, and the output says that
+it was checked only against the notice. It fails if anything differs, if it can't read a notice, or if a price is
+missing, repeated or not expected. Nothing is saved.
 """
 
 from __future__ import annotations
@@ -29,12 +32,16 @@ import urllib.request
 from collections import Counter
 from decimal import Decimal
 from itertools import pairwise
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from commodities._checks import require_once
 from commodities.power.delivery import EEX_EUROPE, Convention, Delivery, month
 from commodities.power.prices import average_price
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a file, only tools/ would be on the path
+from tools.complete import complete, completeness
 
 EEX = "https://www.eex.com/fileadmin/Global/News/EEX/EEX_Customer_Information/"
 NAME = "_Customer_Information_-_FSP_Financial_Power_Futures_"
@@ -69,6 +76,19 @@ OTHER_CLOCKS = {
     "Nordic Finland": "Europe/Helsinki",
     "Romanian": "Europe/Bucharest",
 }
+# Every final price we compare for the months it covers, and those we can't, with the reason.
+MANIFEST = Path(__file__).resolve().parent.parent / "checks" / "eex_contracts.txt"
+
+
+def manifest(path: Path = MANIFEST) -> tuple[list[str], dict[str, str]]:
+    """The final prices to compare, and those left out with their reasons, as "2026-11 Swiss Base"."""
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+    compared = [line for line in lines if ": " not in line]
+    excluded = dict(line.split(": ", 1) for line in lines if ": " in line)
+    return compared, excluded
+
+
+EXPECTED, EXCLUDED = manifest()
 ROW = re.compile(
     r"^\s*(\S.*?) (Base|Peak|Mon-Sun Peak)\s+\w{4}\s+\w{3} (?:20)?\d\d\s+EUR\s+(-?[\d,]*\.\d\d)\s*$", re.MULTILINE
 )
@@ -83,7 +103,7 @@ def download(url: str) -> bytes:
                 body: bytes = response.read()
                 return body
         except urllib.error.HTTPError as error:
-            if error.code != 429:  # noqa: PLR2004 (too many requests)
+            if error.code not in {429, 503}:  # too many requests, or busy
                 raise
             time.sleep(15)
     raise RuntimeError(f"{url} is still refusing us for asking too often")
@@ -125,20 +145,33 @@ def main() -> int:
     names = sorted(parser.parse_args().months) or list(NOTICES)
     listed = {name: month(*map(int, name.split("-"))) for name in names}
     notices = {name: final_prices(name) for name in names}
+    prices = {code: auction(code, listed[names[0]][0], listed[names[-1]][-1]) for code in AREAS.values()}
+    results = compare(listed, notices, prices)
+    print(json.dumps(results, indent=1))
+    return 0 if complete(results) and not results["differ"] else 1
+
+
+def compare(
+    listed: dict[str, tuple[dt.date, ...]],
+    notices: dict[str, list[tuple[str, str, Decimal]]],
+    prices: dict[str, dict[dt.datetime, Decimal]],
+) -> dict[str, Any]:
+    """Each final price that EEX lists for a country in AREAS, against our average of the auction over our hours."""
     count: dict[str, Counter[str]] = {}
     local = {"compared": 0, "would also match on the local clock": 0}
+    compared: list[str] = []
     differ: list[str] = []
     no_price: list[str] = []
     for area, code in AREAS.items():
-        prices = auction(code, listed[names[0]][0], listed[names[-1]][-1])
         for name, on in listed.items():
             for _, shape, final in (row for row in notices[name] if row[0] == area):
                 what = f"{name} {area} {shape}"
                 try:
-                    ours = average(hours_of(EEX_EUROPE, shape, on), prices)
+                    ours = average(hours_of(EEX_EUROPE, shape, on), prices[code])
                 except ValueError as error:
                     no_price.append(f"{what}: {error}")
                     continue
+                compared.append(what)
                 count.setdefault(area, Counter())[shape] += 1
                 if ours != final:
                     differ.append(f"{what}: EEX has {final}, and we get {ours}")
@@ -147,22 +180,24 @@ def main() -> int:
                         "local", ZoneInfo(OTHER_CLOCKS[area]), EEX_EUROPE.day_starts, EEX_EUROPE.peak_hours
                     )
                     local["compared"] += 1
-                    local["would also match on the local clock"] += average(hours_of(clock, shape, on), prices) == final
-        print(f"{area}: done", file=sys.stderr)
-    skipped = sorted({area for rows in notices.values() for area, _, _ in rows} - AREAS.keys())
-    results: dict[str, Any] = {
-        "months": names,
-        "compared": sum((by_shape for by_shape in count.values()), Counter()),
+                    local["would also match on the local clock"] += (
+                        average(hours_of(clock, shape, on), prices[code]) == final
+                    )
+    covered = {key[:7] for key in [*EXPECTED, *EXCLUDED]}
+    later = [name for name in listed if name not in covered]
+    expected = [key for key in [*EXPECTED, *EXCLUDED] if key[:7] in listed] + [
+        f"{name} {area} {shape}" for name in later for area, shape, _ in notices[name] if area in AREAS
+    ]
+    return {
+        "checked only against what the notice lists": later,
+        "months": list(listed),
+        "by shape": sum((by_shape for by_shape in count.values()), Counter()),
         "by country": count,
         "differ": differ,
         "where the local clock is not the German one": local,
         "auction prices missing": no_price,
-        "not compared": skipped,
-    }
-    print(json.dumps(results, indent=1))
-    if nothing := sorted(AREAS.keys() - count.keys()):
-        print(f"nothing was compared for {nothing}", file=sys.stderr)
-    return 1 if differ or nothing else 0
+        "not compared": sorted({area for rows in notices.values() for area, _, _ in rows} - AREAS.keys()),
+    } | completeness(expected, compared, EXCLUDED)
 
 
 if __name__ == "__main__":
