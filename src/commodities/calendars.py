@@ -134,10 +134,11 @@ class Calendar:
 
         `day` itself never counts, and needn't be a business day: 1 business day after a Saturday is the Monday, if
         that is a business day. Zero is refused, because it could mean `day` or the next business day: use `adjust`
-        for that.
+        for that. A `day` in a year the calendar doesn't cover is refused, as is an answer that would be in one.
         """
         require_date(day, "day")
         require_int(business_days, "business_days")
+        self._require_year(day.year)
         if business_days == 0:
             raise ValueError("0 business days could mean the day itself or the next business day: use adjust")
         step = ONE_DAY if business_days > 0 else -ONE_DAY
@@ -151,10 +152,11 @@ class Calendar:
         """How many business days there are after `start`, up to and including `end`.
 
         `start` itself never counts, so `count_business_days(day, add_business_days(day, n))` is `n`. An `end` before
-        `start` is refused.
+        `start` is refused, and so is a `start` or an `end` in a year the calendar doesn't cover.
         """
         require_date(start, "start")
         require_date(end, "end")
+        self._require_year(start.year)
         if end < start:
             raise ValueError(f"end {end} is before start {start}")
         return sum(self.is_business_day(start + ONE_DAY * n) for n in range(1, (end - start).days + 1))

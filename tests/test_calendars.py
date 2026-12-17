@@ -134,6 +134,13 @@ MISTAKES = {
     "together, only the first's holidays": [
         ("for day, name in other._holidays.items():", "for day, name in {}.items():")
     ],
+    "a start outside the years kept when adding": [
+        (
+            'require_int(business_days, "business_days")\n        self._require_year(day.year)',
+            'require_int(business_days, "business_days")',
+        )
+    ],
+    "a start outside the years kept when counting": [("        self._require_year(start.year)\n", "")],
     "no last year": [("if not self._first <= year <= self._last:", "if year < self._first:")],
     "no first year": [("if not self._first <= year <= self._last:", "if year > self._last:")],
     "a contract's holiday outside its years kept": [("if not first <= day.year <= last:", "if False:")],
