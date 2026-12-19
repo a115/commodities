@@ -234,9 +234,9 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 
 | What | Compared with | Result |
 |---|---|---|
-| Hours in German contracts | 42,148 quarter hours of the day-ahead auction | All match |
-| British trading days and EFA blocks | 11,490 blocks in which the grid operator bought frequency response | All match |
-| Hours in EEX contracts, in 30 countries and zones | 506 final prices published by EEX, base and peak | All match to the cent |
+| Hours in German contracts | 42,628 quarter hours of the day-ahead auction | All match |
+| British trading days and EFA blocks | 11,520 blocks in which the grid operator bought frequency response | All match |
+| Hours in EEX contracts, in 30 countries and zones | 513 final prices published by EEX, base and peak | All match to the cent |
 | Average prices | 3,004 daily, monthly and yearly averages from Germany's regulator | All match to the cent |
 | Capture prices | Germany's monthly market value for solar, January 2015 to November 2026, from the grid operators' own inputs | All 143 match, to the 0.001 ct/kWh they publish |
 | Average prices in Spain and Portugal | 676 daily averages published by OMIE, from 2023 to 2026, in hours and in quarter hours | All match to the cent |

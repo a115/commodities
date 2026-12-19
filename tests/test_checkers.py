@@ -221,7 +221,7 @@ def test_eex_prices_after_the_manifest(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_eex_manifest(tmp_path: Any) -> None:
     compared, excluded = check_eex_prices.manifest()
-    assert (len(compared), len(excluded), len(set(compared) | excluded.keys())) == (506, 10, 516)
+    assert (len(compared), len(excluded), len(set(compared) | excluded.keys())) == (513, 3, 516)
     file = tmp_path / "manifest.txt"
     file.write_text("# a note\n2026-03 German Base\n\n2026-03 Swiss Base: no prices\n", encoding="utf-8")
     assert check_eex_prices.manifest(file) == (["2026-03 German Base"], {"2026-03 Swiss Base": "no prices"})
