@@ -1,7 +1,7 @@
 {
  "about": "What we compared our power delivery hours with. To repeat it: uv run python tools/check_delivery.py",
- "compared_on": "2026-12-14",
- "library": "commodities 0.6.0",
+ "compared_on": "2026-12-19",
+ "library": "commodities 0.9.0",
  "fields": {
   "germany": "every quarter hour of the day-ahead auction, from its first day in quarter hours",
   "britain_clock_times": "NESO's EFA blocks in UK clock times, with the day and number of each",
@@ -12,9 +12,9 @@
  "results": {
   "germany": {
    "first": "2025-10-01",
-   "last": "2026-12-13",
-   "days": 439,
-   "quarter_hours": 42148,
+   "last": "2026-12-18",
+   "days": 444,
+   "quarter_hours": 42628,
    "differ": []
   },
   "britain_clock_times": {
@@ -26,8 +26,8 @@
   },
   "britain_utc": {
    "first": "2023-11-03",
-   "last": "2026-12-13",
-   "blocks": 6822,
+   "last": "2026-12-18",
+   "blocks": 6852,
    "three_hours": 3,
    "five_hours": 3,
    "differ": [],

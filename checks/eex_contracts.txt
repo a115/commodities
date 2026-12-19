@@ -1,5 +1,5 @@
 # The final prices that tools/check_eex_prices.py compares for these months: one a line, as month, country, shape.
-# 506 are compared. The ten with a reason after a colon can't be: energy-charts.info lacks some auction prices.
+# 513 are compared. The three with a reason after a colon can't be: energy-charts.info lacks some auction prices.
 # Taken from the comparison of 16 December 2026, so that a change to EEX's notices or to our reading of them fails.
 2025-12 Austrian Base
 2025-12 Austrian Peak
@@ -478,26 +478,26 @@
 2026-11 Austrian Peak
 2026-11 Belgian Base
 2026-11 Bulgarian Base
-2026-11 Croatian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Croatian Base
 2026-11 Croatian Peak
 2026-11 Czech Base
 2026-11 Czech Peak
-2026-11 Dutch Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Dutch Base
 2026-11 Dutch Peak
-2026-11 French Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 French Base
 2026-11 French Peak
 2026-11 German Base
 2026-11 German Peak
-2026-11 Greek Base: energy-charts.info has no auction prices for 21 November 2026
-2026-11 Hungarian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Greek Base
+2026-11 Hungarian Base
 2026-11 Hungarian Peak
 2026-11 Irish SEM Base
 2026-11 Polish Base
 2026-11 Polish Peak
-2026-11 Romanian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Romanian Base
 2026-11 Romanian Peak
 2026-11 Serbian Base
-2026-11 Slovakian Base: energy-charts.info has no auction prices for 21 November 2026
+2026-11 Slovakian Base
 2026-11 Slovakian Peak
 2026-11 Slovenian Base
 2026-11 Slovenian Peak
