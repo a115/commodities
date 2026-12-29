@@ -78,6 +78,9 @@ def fixed_for_floating(
     """
     starts, priced = in_periods(delivery, _decimals(prices, "price"), minutes, "price")
     _, measured = in_periods(delivery, _decimals(volumes, "volume"), minutes, "volume")
+    one: object = strike
+    if isinstance(one, str):  # Python would take it for a list of letters
+        raise TypeError("strike must be a Decimal, not str")
     if isinstance(strike, Iterable):
         _, agreed = in_periods(delivery, _decimals(strike, "strike"), minutes, "strike")
     else:

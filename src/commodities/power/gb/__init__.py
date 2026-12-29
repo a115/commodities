@@ -112,13 +112,14 @@ def mw_to_mwh(mw: float | Decimal, periods: int = 1) -> float | Decimal:
 
     Only for GB: a market with quarter-hour periods needs its own.
 
-    Raises ValueError if `mw` is NaN or infinite, or if `periods` is not a whole number, zero or more. Raises TypeError
-    if `mw` is not a number.
+    Raises ValueError if `mw` is NaN or infinite, or if `periods` is below zero. Raises TypeError if `mw` is not a
+    number, or `periods` is not an int.
 
     >>> mw_to_mwh(Decimal(2), period_count(dt.date(2026, 3, 29)))
     Decimal('46')
     """
     require_number(mw, "mw")
-    if isinstance(periods, bool) or not isinstance(periods, int) or periods < 0:
-        raise ValueError("periods must be a whole number of settlement periods, zero or more")
+    require_int(periods, "periods")
+    if periods < 0:
+        raise ValueError(f"periods must be zero or more, not {periods}")
     return mw * periods / 2
