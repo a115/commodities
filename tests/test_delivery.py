@@ -14,6 +14,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from commodities import _delivery
 from commodities.power import delivery
 from commodities.power.delivery import (
     EEX_EUROPE,
@@ -113,8 +114,8 @@ def test_refused(case: Any) -> None:
 MISTAKES = {
     "every day has 24 hours": [
         (
-            "return sum((end - start for start, end in self.intervals), dt.timedelta(0)) // _HOUR",
-            "return sum(round((end - start) / _HOUR / 4) * 4 for start, end in self.intervals)",
+            "return sum((end - start for start, end in self.intervals), dt.timedelta(0)) // HOUR",
+            "return sum(round((end - start) / HOUR / 4) * 4 for start, end in self.intervals)",
         )
     ],
     "a British day starts at midnight": [("day_starts=23", "day_starts=0")],
@@ -142,7 +143,7 @@ MISTAKES = {
     "winter is named after the year it ends": [("return _months(year, 10, 6)", "return _months(year - 1, 10, 6)")],
     "summer starts in May": [("return _months(year, 4, 6)", "return _months(year, 5, 6)")],
     "quarters start a month late": [('"quarter") - 2', '"quarter") - 1')],
-    "weeks start on Sunday": [("monday, monday + 6 * _DAY", "monday - _DAY, monday + 5 * _DAY")],
+    "weeks start on Sunday": [("monday, monday + 6 * DAY", "monday - DAY, monday + 5 * DAY")],
     "week 1 is the one with 1 January": [
         ("dt.date.fromisocalendar(year, number, 1)", "dt.date(year, 1, 1) + dt.timedelta(weeks=number - 1)")
     ],
@@ -180,7 +181,7 @@ def test_the_rules_as_written_pass() -> None:
 
 @pytest.mark.parametrize("mistake", MISTAKES)
 def test_each_mistake_is_caught(mistake: str, planted: Callable[..., ModuleType]) -> None:
-    assert failures(planted(delivery, MISTAKES[mistake]))
+    assert failures(planted(delivery, MISTAKES[mistake], _delivery))
 
 
 each = pytest.mark.parametrize(

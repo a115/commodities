@@ -21,8 +21,8 @@
   },
   {
    "file": "src/commodities/power/delivery.py",
-   "was": "return _delivery(zip(ends[::2], ends[1::2], strict=True))",
-   "becomes": "return _delivery(zip(ends[::2], ends[1::2], strict=False))",
+   "was": "return from_pieces(zip(ends[::2], ends[1::2], strict=True))",
+   "becomes": "return from_pieces(zip(ends[::2], ends[1::2], strict=False))",
    "why": "every stretch has two ends, so there is always an even number of them"
   },
   {

@@ -40,10 +40,10 @@ def planted(monkeypatch: pytest.MonkeyPatch) -> Callable[..., ModuleType]:
         if shared is not None:
             copy = ModuleType(shared.__name__)
             monkeypatch.setitem(sys.modules, shared.__name__, copy)  # what the copy of the rules will import
-            exec(compile(sources[shared], shared.__name__, "exec"), copy.__dict__)  # noqa: S102 (our own source)
+            exec(compile(sources[shared], f"<{shared.__name__}>", "exec"), copy.__dict__)  # noqa: S102 (our own source)
         module = ModuleType(f"{Path(str(rules.__file__)).stem}_with_a_mistake")
         monkeypatch.setitem(sys.modules, module.__name__, module)
-        exec(compile(sources[rules], module.__name__, "exec"), module.__dict__)  # noqa: S102 (our own source)
+        exec(compile(sources[rules], f"<{module.__name__}>", "exec"), module.__dict__)  # noqa: S102 (our own source)
         return module
 
     return plant
