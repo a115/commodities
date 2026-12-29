@@ -16,6 +16,25 @@ Start with `cases/`. Those answers were worked out by hand. `observations/` has 
 
 An end is never part of the period: the next one starts there.
 
+## cases/gas.json
+
+How many hours a gas contract covers, which gas day a time is in, and units of gas. British gas days and therms are in `cases/gb.json`.
+
+| Kind of case | What goes in | What comes out |
+|---|---|---|
+| `gas_delivery` | `hub` and `days`, as in `cases/power_delivery.json` | `hours`; sometimes `start` and `end`, or `mwh` for a steady `mw` |
+| `gas_delivery_refused` | the same | an error |
+| `hub_day` | `hub`, `instant` | `date`, the gas day |
+| `hub_day_refused` | the same | an error |
+| `mmbtu_to_mwh` | `mmbtu` | `mwh` |
+| `usd_per_mmbtu_to_eur_per_mwh` | `price`, `usd_per_eur` | `answer`, give or take `within` |
+| `eur_per_mwh_to_usd_per_mmbtu` | `price`, `usd_per_eur` | `answer`, give or take `within` |
+| `exchange_rate_refused` | `usd_per_eur`, with any price, both ways | an error |
+| `net_to_gross_efficiency` | `net`, `net_per_gross` | `gross`. The other way round, `gross` gives `net` |
+| `net_to_gross_efficiency_refused`, `gross_to_net_efficiency_refused` | `efficiency`, `net_per_gross` | an error |
+
+`hub` is `TTF` or `THE`, whose days run from 06:00 to 06:00 Central European time, or `NBP`, from 05:00 to 05:00 UK time. The refused days are before the first that we cover. If your system covers them, leave those out.
+
 ## cases/power_delivery.json
 
 How many hours a power contract covers. `delivery` has the answers, and `delivery_refused` has input that must give an error. `overlap` has two contracts, `one` and `other`, and the hours that are in both.
@@ -147,6 +166,18 @@ The contracts people trade, from 2026 to 2031.
 | `start_utc`, `end_utc` | `2027-02-28T23:00:00Z` |
 | `base_hours`, `peak_hours`, `offpeak_hours` | `743`, `276`, `467` |
 
+## vectors/gas_delivery_hours.csv
+
+The same periods for gas, at three hubs.
+
+| Column | Example |
+|---|---|
+| `hub` | `TTF`, `THE` or `NBP` |
+| `days`, `name` | As above |
+| `start_utc`, `end_utc` | `2027-03-01T05:00:00Z` |
+| `gas_days` | `31`. Multiply British gas, in therms a day, by this |
+| `hours` | `743`. Multiply Dutch and German gas, in MW, by this |
+
 ## vectors/gb_settlement_periods.csv
 
 Every settlement period on the clock-change days from 2024 to 2027, and on the day after each.
@@ -161,7 +192,7 @@ Every settlement period on the clock-change days from 2024 to 2027, and on the d
 
 ## In Excel
 
-Choose Data, then From Text/CSV, and open `gb_settlement_periods.csv`. Load the date and time columns as text, or Excel may change them to your computer's timezone. Then look up your system's answer by `settlement_date` and `settlement_period`. `power_delivery_hours.csv` works the same way: look up the hours by `contract`, `days` and `name`.
+Choose Data, then From Text/CSV, and open `gb_settlement_periods.csv`. Load the date and time columns as text, or Excel may change them to your computer's timezone. Then look up your system's answer by `settlement_date` and `settlement_period`. `power_delivery_hours.csv` works the same way: look up the hours by `contract`, `days` and `name`. So does `gas_delivery_hours.csv`, by `hub`, `days` and `name`.
 
 ## In Java
 

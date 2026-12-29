@@ -1,5 +1,30 @@
 # Changes
 
+## 0.10.0, not yet released
+
+Gas contracts, in `commodities.gas.delivery`:
+
+- `TTF`, `THE` and `NBP` give the hours of any gas days, such as a month, a quarter or a winter. The answer is the same `Delivery` that power contracts give, with its hours, its energy and `split`. `TTF.day` finds the gas day of a time. For another hub, make your own `Hub`.
+- `tools/check_gas_days.py` compares 1,457 gas days at each hub with those that pipeline operators publish. All match.
+
+Units of gas, in `commodities.gas.units`:
+
+- Between dollars per MMBtu and euros per MWh, at an exchange rate you give, and between MMBtu and MWh.
+- `net_to_gross_efficiency` and `gross_to_net_efficiency`, for a power station's efficiency. Gas is sold by its gross heat, and most brochures use the net.
+
+`cases/gas.json` has hand-worked cases for both, and `vectors/gas_delivery_hours.csv` has the hours of every gas month, quarter, season and year from 2026 to 2031.
+
+Changes to what was there:
+
+- `mw_to_mwh` raises TypeError, not ValueError, if `periods` is not an int. Every other function already did.
+- `fixed_for_floating` says so if the strike is text. Before, the error was about unpacking values.
+
+How it is tested:
+
+- A test lists every public function and method, and fails if one is never given wrong input. Eighteen functions and classes had been left out, and that is how the two errors above were found.
+- `tools/break_it.py` makes more kinds of break: a condition turned round, a list left unsorted, a minus sign dropped, and the last digit of a `Decimal` changed. It is also several times faster, and can break one part of the library.
+- The comparisons with the German auction and with EEX's final prices were not repeated on 29 December 2026, because energy-charts.info didn't answer. They must be before this is released.
+
 ## 0.9.0, 17 December 2026
 
 The library is now marked Beta. Names and arguments can still change before 1.0, and this file will say when they do.
