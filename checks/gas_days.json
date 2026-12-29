@@ -1,0 +1,58 @@
+{
+ "about": "What we compared our gas days with. To repeat it: uv run python tools/check_gas_days.py",
+ "compared_on": "2026-12-29",
+ "library": "commodities 0.10.0",
+ "source": "ENTSOG Transparency Platform, physical flows by gas day, https://transparency.entsog.eu",
+ "fields": {
+  "TTF": "Zuidwending storage, entry, Gasunie Transport Services",
+  "THE": "VIP Brandov, entry, GASCADE",
+  "NBP": "Milford Haven terminal, entry, National Gas",
+  "short": "published days of 23 hours",
+  "long": "published days of 25 hours",
+  "differ": "days that start or end at another time than ours"
+ },
+ "results": {
+  "TTF": {
+   "first": "2023-01-01",
+   "last": "2026-12-27",
+   "short": 4,
+   "long": 4,
+   "expected": 1457,
+   "compared": 1457,
+   "missing": [],
+   "repeated": [],
+   "not expected": [],
+   "excluded": {},
+   "excluded but compared": [],
+   "differ": []
+  },
+  "THE": {
+   "first": "2023-01-01",
+   "last": "2026-12-27",
+   "short": 4,
+   "long": 4,
+   "expected": 1457,
+   "compared": 1457,
+   "missing": [],
+   "repeated": [],
+   "not expected": [],
+   "excluded": {},
+   "excluded but compared": [],
+   "differ": []
+  },
+  "NBP": {
+   "first": "2023-01-01",
+   "last": "2026-12-27",
+   "short": 4,
+   "long": 4,
+   "expected": 1457,
+   "compared": 1457,
+   "missing": [],
+   "repeated": [],
+   "not expected": [],
+   "excluded": {},
+   "excluded but compared": [],
+   "differ": []
+  }
+ }
+}

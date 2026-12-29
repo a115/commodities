@@ -13,7 +13,7 @@ import datetime as dt
 import os
 import random
 from collections.abc import Callable, Sequence
-from decimal import Decimal
+from decimal import Context, Decimal, localcontext
 from fractions import Fraction
 from typing import Any, TypeVar
 from zoneinfo import ZoneInfo
@@ -23,6 +23,19 @@ from hypothesis import HealthCheck, event, given, settings
 from hypothesis import strategies as st
 
 from commodities.calendars import ENGLAND_AND_WALES, MADRID, SPAIN_NATIONAL, TARGET, Calendar
+from commodities.gas.delivery import NBP, THE, TTF, Hub
+from commodities.gas.gb import (
+    gbp_per_mwh_to_pence_per_therm,
+    mwh_to_therms,
+    pence_per_therm_to_gbp_per_mwh,
+    therms_to_mwh,
+)
+from commodities.gas.units import (
+    eur_per_mwh_to_usd_per_mmbtu,
+    mmbtu_to_mwh,
+    mwh_to_mmbtu,
+    usd_per_mmbtu_to_eur_per_mwh,
+)
 from commodities.power.delivery import EEX_EUROPE, ICE_BRITAIN, OMIP_IBERIA, Convention, Delivery
 from commodities.power.prices import average_price, capture_price, capture_rate, implied_price, volume_weighted_price
 from commodities.power.settlement import fixed_for_floating
@@ -131,6 +144,68 @@ def test_the_hours_of_a_contract(
         lambda: reference_delivery(exchange, shape, days),
         check,
     )
+
+
+# Gas.
+
+
+@SLOW
+@given(st.sampled_from([TTF, THE, NBP]), some_days(most=6))
+def test_the_hours_of_a_gas_contract(hub: Hub, days: list[dt.date]) -> None:
+    if days[0].day % 5 == 0:  # some around the first days that are covered
+        days = [hub.first_day + (day - days[0]) for day in days]
+
+    def check(delivery: Delivery, minutes: Minutes) -> None:
+        assert reference.minutes_of(delivery.intervals) == minutes
+        assert delivery.hours * 60 == len(minutes)
+
+    agree(lambda: hub.delivery(days), lambda: reference.gas_days(days, hub.first_day), check)
+
+
+@SLOW
+@given(st.sampled_from([TTF, THE, NBP]), some_days(most=1, whole_months=False), st.integers(-1, 24 * 60))
+def test_the_gas_day_of_an_instant(hub: Hub, days: list[dt.date], minutes: int) -> None:
+    instant = dt.datetime.combine(days[0], dt.time(4), dt.UTC) + dt.timedelta(minutes=minutes)
+    near = [instant.date() + dt.timedelta(days=n) for n in (-1, 0)]
+    [expected] = [day for day in near if instant in reference.gas_days([day], hub.first_day)]
+    assert hub.day(instant) == expected
+    assert hub.day(instant.astimezone(hub.timezone)) == expected
+
+
+CONTEXT = Context(prec=60)
+amounts = st.tuples(st.integers(-(10**9), 10**9), st.integers(-6, 2)).map(lambda n: Decimal(n[0]).scaleb(n[1]))
+rates = st.tuples(st.integers(1, 10**6), st.integers(-6, -3)).map(lambda n: Decimal(n[0]).scaleb(n[1]))
+
+
+def close(got: float | Decimal, expected: Fraction, *, digits: int) -> bool:
+    """Equal to so many significant digits. A Decimal conversion keeps those of the caller's context."""
+    return bool(abs(Fraction(got) - expected) <= abs(expected) / 10**digits)
+
+
+@given(amounts, rates)
+def test_the_units_of_gas(amount: Decimal, usd_per_eur: Decimal) -> None:
+    mwh, therm, mmbtu = reference.JOULES_PER_MWH, reference.JOULES_PER_THERM, reference.JOULES_PER_MMBTU
+    exact, rate = Fraction(amount), Fraction(usd_per_eur)
+    conversions: list[tuple[Callable[[Any], Any], Fraction]] = [
+        (therms_to_mwh, reference.gas_amount(exact, therm, mwh)),
+        (mwh_to_therms, reference.gas_amount(exact, mwh, therm)),
+        (mmbtu_to_mwh, reference.gas_amount(exact, mmbtu, mwh)),
+        (mwh_to_mmbtu, reference.gas_amount(exact, mwh, mmbtu)),
+        (pence_per_therm_to_gbp_per_mwh, reference.gas_price(exact / 100, therm, mwh)),
+        (gbp_per_mwh_to_pence_per_therm, reference.gas_price(exact * 100, mwh, therm)),
+        (
+            lambda price: usd_per_mmbtu_to_eur_per_mwh(price, usd_per_eur=type(price)(usd_per_eur)),
+            reference.gas_price(exact / rate, mmbtu, mwh),
+        ),
+        (
+            lambda price: eur_per_mwh_to_usd_per_mmbtu(price, usd_per_eur=type(price)(usd_per_eur)),
+            reference.gas_price(exact * rate, mwh, mmbtu),
+        ),
+    ]
+    for convert, expected in conversions:
+        with localcontext(CONTEXT):
+            assert close(convert(amount), expected, digits=57)
+        assert close(convert(float(amount)), expected, digits=14)
 
 
 # Values over time.

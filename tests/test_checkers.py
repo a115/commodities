@@ -12,12 +12,14 @@ from typing import Any
 
 import pytest
 
+from commodities.gas import delivery
 from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, OMIP_IBERIA, efa_block, month
 from tools import (
     check_accepted_volumes,
     check_calendars,
     check_delivery,
     check_eex_prices,
+    check_gas_days,
     check_market_value,
     check_omie,
     check_prices,
@@ -429,3 +431,36 @@ def test_system_price(monkeypatch: pytest.MonkeyPatch) -> None:
     assert system_price(monkeypatch, [*every, 5]).unsound == 1
     assert system_price(monkeypatch, [*every, 49]).unsound == 1
     assert len(system_price(monkeypatch, []).price_differs) == 48
+
+
+# Gas days: the two weekends in 2027 when the clocks changed, and the days between.
+
+GAS_DAYS = delivery.days(dt.date(2027, 3, 27), dt.date(2027, 10, 31))
+
+
+def entsog(days: Sequence[dt.date], hour: int = 6) -> list[check_gas_days.Row]:
+    def at(day: dt.date) -> str:
+        return dt.datetime.combine(day, dt.time(hour), delivery.TTF.timezone).isoformat()
+
+    return [(at(day), at(day + dt.timedelta(days=1))) for day in days]
+
+
+def test_gas_days() -> None:
+    def verdict(rows: list[check_gas_days.Row]) -> tuple[bool, dict[str, Any]]:
+        found = check_gas_days.compare(delivery.TTF, rows, GAS_DAYS[0], GAS_DAYS[-1])
+        return check_gas_days.passed({"TTF": found}), found
+
+    good, found = verdict(entsog(GAS_DAYS))
+    assert good
+    assert (found["compared"], found["short"], found["long"]) == (219, 1, 1)
+    for rows, problem, days in (
+        (entsog(GAS_DAYS[1:]), "missing", ["2027-03-27"]),
+        (entsog([*GAS_DAYS, GAS_DAYS[3]]), "repeated", ["2027-03-30"]),
+        (entsog([*GAS_DAYS, dt.date(2027, 11, 1)]), "not expected", ["2027-11-01"]),
+        ([*entsog(GAS_DAYS[:1], hour=7), *entsog(GAS_DAYS[1:])], "differ", ["2027-03-27"]),
+    ):
+        good, found = verdict(rows)
+        assert not good
+        assert found[problem] == days
+    assert not verdict([])[0]
+    assert not check_gas_days.passed({})

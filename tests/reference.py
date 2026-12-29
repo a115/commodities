@@ -123,6 +123,61 @@ def minutes_of(intervals: Iterable[tuple[dt.datetime, dt.datetime]]) -> Minutes:
     return frozenset(found)
 
 
+# Gas days.
+
+
+def summer_time(day: dt.date) -> bool:
+    """Whether the clocks show summer time at 05:00 UTC on this date.
+
+    From the last Sunday of March to the last Sunday of October (Directive 2000/84/EC, articles 2 and 3). The change
+    comes at 01:00 UTC. Worked out from the calendar alone, with no list of timezones.
+    """
+
+    def last_sunday(month: int) -> dt.date:
+        return next(
+            day
+            for day in (dt.date(on.year, month, 31 - back) for on in [day] for back in range(7))
+            if day.isoweekday() == 7
+        )
+
+    return last_sunday(3) <= day < last_sunday(10)
+
+
+def gas_days(days: Sequence[dt.date], first_day: dt.date) -> Minutes:
+    """Every minute of these gas days, in the words of Regulation (EU) 2017/459, Article 3(16).
+
+    "the period from 5:00 to 5:00 UTC the following day for winter time and from 4:00 to 4:00 UTC the following day when
+    daylight saving is applied". Britain's 05:00 is the same instant, because its clock is an hour behind.
+    """
+    if len(set(days)) != len(days):
+        raise Invalid("a day given twice would be delivered twice")
+    if any(day < first_day for day in days):
+        raise Invalid("a gas day before the rule")
+
+    def starts(day: dt.date) -> dt.datetime:
+        return dt.datetime.combine(day, dt.time(4 if summer_time(day) else 5), dt.UTC)
+
+    return minutes_of((starts(day), starts(day + ONE_DAY)) for day in days)
+
+
+# Units of gas, from the joules in the Units of Measurement Regulations 1995: a British thermal unit is
+# 1.05505585257348 kJ and a therm 105.505585257348 MJ.
+
+JOULES_PER_MMBTU = Fraction("1.05505585257348") * 1000 * 10**6
+JOULES_PER_THERM = Fraction("105.505585257348") * 10**6
+JOULES_PER_MWH = Fraction(3600) * 10**6
+
+
+def gas_amount(amount: Fraction, unit: Fraction, other: Fraction) -> Fraction:
+    """An amount in one unit of energy, in another. Each unit is given in joules."""
+    return amount * unit / other
+
+
+def gas_price(price: Fraction, per: Fraction, other: Fraction) -> Fraction:
+    """A price for one unit of energy, as the price of another. A bigger unit costs more."""
+    return price * other / per
+
+
 # Numbers.
 
 

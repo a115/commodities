@@ -16,6 +16,7 @@ from pathlib import Path
 # Use the timezone data pinned in uv.lock, not the machine's, so that everyone writes the same files.
 zoneinfo.reset_tzpath(to=())
 
+from commodities.gas.delivery import NBP, THE, TTF  # noqa: E402
 from commodities.power.delivery import (  # noqa: E402
     EEX_GERMANY,
     ICE_BRITAIN,
@@ -58,9 +59,9 @@ def write_csv() -> None:
                 out.writerow([day, p.number, z(p.start), z(p.end), local.strftime("%Y-%m-%d %H:%M"), offset])
 
 
-def write_delivery() -> None:
-    """Hours, start and end of the contracts people trade, one row each."""
-    contracts = [
+def contracts() -> list[tuple[str, str, tuple[dt.date, ...]]]:
+    """The months, quarters, seasons and years from 2026 to 2031: the kind, the name and the days of each."""
+    return [
         (kind, f"{y}-{n:02}" if kind == "month" else f"{y}-Q{n}" if kind == "quarter" else str(y), listed)
         for y in range(2026, 2032)
         for kind, n, listed in (
@@ -71,20 +72,36 @@ def write_delivery() -> None:
             ("year", 0, year(y)),
         )
     ]
+
+
+def write_delivery() -> None:
+    """Hours, start and end of the power contracts people trade, one row each."""
     with (OUT / "power_delivery_hours.csv").open("w", encoding="utf-8", newline="") as file:
         out = csv.writer(file, lineterminator="\n")
         out.writerow(["contract", "days", "name", "start_utc", "end_utc", "base_hours", "peak_hours", "offpeak_hours"])
         for label, exchange in (("EEX Germany", EEX_GERMANY), ("ICE Britain", ICE_BRITAIN)):
-            for kind, name, listed in contracts:
+            for kind, name, listed in contracts():
                 base = exchange.base(listed)
                 hours = [base.hours, exchange.peak(listed).hours, exchange.offpeak(listed).hours]
                 out.writerow([label, kind, name, z(base.start), z(base.end), *hours])
+
+
+def write_gas() -> None:
+    """The same for gas, with the number of days, because British gas is sold in therms a day."""
+    with (OUT / "gas_delivery_hours.csv").open("w", encoding="utf-8", newline="") as file:
+        out = csv.writer(file, lineterminator="\n")
+        out.writerow(["hub", "days", "name", "start_utc", "end_utc", "gas_days", "hours"])
+        for hub in (TTF, THE, NBP):
+            for kind, name, listed in contracts():
+                delivery = hub.delivery(listed)
+                out.writerow([hub.name, kind, name, z(delivery.start), z(delivery.end), len(listed), delivery.hours])
 
 
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     write_csv()
     write_delivery()
+    write_gas()
 
 
 if __name__ == "__main__":
