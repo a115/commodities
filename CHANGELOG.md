@@ -1,6 +1,6 @@
 # Changes
 
-## 0.10.0, not yet released
+## 0.10.0, 30 December 2026
 
 Gas contracts, in `commodities.gas.delivery`:
 
@@ -37,6 +37,9 @@ Comparisons with published figures, repeated for this release:
 - EEX's final prices: 276, for the 14 countries and zones that SMARD.de has. All match. Two of those couldn't be compared before. The other 239 need energy-charts.info, which was down on 29 and 30 December. They last matched on 19 December 2026, with 0.9.0. `tools/check_eex_prices.py --smard` is new.
 - The base, peak and off-peak hours of every day from 2015 to 2031 are the same now as in 0.9.0, for all the exchanges.
 - Germany's market value for solar, all 143 months; the holiday calendars; 9,359 British settlement periods; and 3,498 accepted volumes on 3 November 2026. All match.
+- British system prices: 105 days. They come out as they did before, with the same number of half hours that differ, 25 of 5,040. `CHECKS.md` explains those.
+- The averages that OMIE publishes for Spain and Portugal: all 676 daily ones match, and the 22 monthly ones come out as before.
+- Not repeated: the one day compared with OMIP's indices, because its site refused our script. It last matched for 0.9.0, and the code behind it hasn't changed.
 
 ## 0.9.0, 17 December 2026
 
