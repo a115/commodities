@@ -46,7 +46,7 @@ Every release passes all four of these, and none stands in for another:
 
 A break counts as caught only when a test finds a wrong answer. `break_it` runs the tests with the same random examples every time and no time limits, so a test can't fail because the computer was busy and be taken for a catch. A run that times out, or a pytest that stops for any other reason, is reported apart and fails `break_it`: it is a problem with the run, not a catch. For a wider random search than the usual run, use `HYPOTHESIS_PROFILE=explore uv run pytest`.
 
-If a source such as energy-charts.info can't be reached at release time, try again. If it still can't, release, and say in the changelog which comparisons were not repeated. Never count them as passed. Run them again when the source is back.
+If a source such as energy-charts.info can't be reached at release time, try again, and look for the same figures where they were first published. If it still can't, release, and say in the changelog which comparisons were not repeated. Never count them as passed. Run them again when the source is back.
 
 Name a rule after whoever wrote it, such as an exchange. Two contracts in one country can have different hours.
 

@@ -1,7 +1,7 @@
 {
  "about": "What we compared our average prices with. To repeat it: uv run python tools/check_prices.py",
- "compared_on": "2026-12-15",
- "library": "commodities 0.7.0, before its release",
+ "compared_on": "2026-12-30",
+ "library": "commodities 0.10.0, before its release",
  "fields": {
   "day, month, year": "Germany's day-ahead price: our average against the one the Bundesnetzagentur publishes (SMARD.de)",
   "compared": "how many averages",
@@ -11,20 +11,16 @@
  "results": {
   "day": {
    "first": "2019-01-01",
-   "last": "2026-12-13",
-   "compared": 2903,
-   "unpublished": [
-    "2026-11-21"
-   ],
+   "last": "2026-12-28",
+   "compared": 2919,
+   "unpublished": [],
    "differ": {}
   },
   "month": {
    "first": "2019-01-01",
    "last": "2026-11-30",
-   "compared": 94,
-   "unpublished": [
-    "2026-11-01"
-   ],
+   "compared": 95,
+   "unpublished": [],
    "differ": {}
   },
   "year": {

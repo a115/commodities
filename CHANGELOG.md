@@ -31,9 +31,12 @@ How it is tested:
 - `tools/break_it.py` makes more kinds of break: a condition turned round, a list left unsorted, a minus sign dropped, and the last digit of a `Decimal` changed. It is also several times faster, and can break one part of the library.
 - Three breaks had been excused as harmless and were not, because they turn a whole number into a float, which loses digits and can't hold a very large number. The library itself was right. Tests now catch all three.
 
-Not repeated for this release:
+Comparisons with published figures, repeated for this release:
 
-- energy-charts.info couldn't be reached on 29 December 2026, so the comparisons with the German auction and with EEX's final prices were not repeated. Both last matched on 19 December 2026, with 0.9.0. The base, peak and off-peak hours of every day from 2015 to 2031 are the same now as in 0.9.0, for all the exchanges.
+- The German auction, now read from the regulator's own site, SMARD.de: 43,588 quarter hours to 28 December 2026. British EFA blocks: 11,580. German averages: 3,021, with none left out. All match.
+- EEX's final prices: 276, for the 14 countries and zones that SMARD.de has. All match. Two of those couldn't be compared before. The other 239 need energy-charts.info, which was down on 29 and 30 December. They last matched on 19 December 2026, with 0.9.0. `tools/check_eex_prices.py --smard` is new.
+- The base, peak and off-peak hours of every day from 2015 to 2031 are the same now as in 0.9.0, for all the exchanges.
+- Germany's market value for solar, all 143 months; the holiday calendars; 9,359 British settlement periods; and 3,498 accepted volumes on 3 November 2026. All match.
 
 ## 0.9.0, 17 December 2026
 

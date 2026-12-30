@@ -149,5 +149,84 @@
    "Italian",
    "Nordic System"
   ]
+ },
+ "repeated from SMARD": {
+  "about": "To repeat it: uv run python tools/check_eex_prices.py --smard",
+  "compared_on": "2026-12-30",
+  "library": "commodities 0.10.0, before its release",
+  "results": {
+   "months": [
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11"
+   ],
+   "compared": {
+    "Base": 168,
+    "Peak": 108
+   },
+   "by country": {
+    "Austrian": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "Belgian": {
+     "Base": 12
+    },
+    "Czech": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "Dutch": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "French": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "German": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "Hungarian": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "Polish": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "Slovenian": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "Swiss": {
+     "Base": 12,
+     "Peak": 12
+    },
+    "Nordic DK1": {
+     "Base": 12
+    },
+    "Nordic DK2": {
+     "Base": 12
+    },
+    "Nordic NO2": {
+     "Base": 12
+    },
+    "Nordic SE4": {
+     "Base": 12
+    }
+   },
+   "differ": []
+  }
  }
 }

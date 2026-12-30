@@ -34,11 +34,11 @@ Most rules are also worked out a second way, in [`tests/reference.py`](tests/ref
 
 ## Contract hours
 
-**Germany.** Since 1 October 2025 the day-ahead auction has been in quarter hours. We compared every one up to 18 December 2026: 42,628 on 444 days, with 92 and 100 on the days the clocks changed. All match. The times come from the Bundesnetzagentur (SMARD.de), through energy-charts.info.
+**Germany.** Since 1 October 2025 the day-ahead auction has been in quarter hours. We compared every one up to 28 December 2026: 43,588 on 454 days, with 92 and 100 on the days the clocks changed. All match. The times come from the Bundesnetzagentur (SMARD.de).
 
-**Britain.** NESO, the grid operator, buys frequency response in EFA blocks, and publishes when each one starts and ends. We compared all 11,520 from 16 September 2021 to 18 December 2026. All match. The first 4,668 give the day and number of the block, so they also show that a delivery day is named after the day it ends on. The other 6,852 are in UTC. They include three blocks of 3 hours and three of 5, when the clocks changed.
+**Britain.** NESO, the grid operator, buys frequency response in EFA blocks, and publishes when each one starts and ends. We compared all 11,580 from 16 September 2021 to 28 December 2026. All match. The first 4,668 give the day and number of the block, so they also show that a delivery day is named after the day it ends on. The other 6,912 are in UTC. They include three blocks of 3 hours and three of 5, when the clocks changed.
 
-**The rest of Europe, and peak.** When a month is over, EEX publishes the price at which each of its power futures settles, which is the average of the day-ahead auction over the contract's hours. We averaged the same auction over our hours for twelve months, December 2025 to November 2026, in 30 countries and price zones: 358 base prices, 143 Monday to Friday peaks and 12 Spanish Monday to Sunday peaks. All 513 match to the cent. Three more could not be compared, because some auction prices were missing. [`checks/eex_final_prices.json`](checks/eex_final_prices.json) lists them.
+**The rest of Europe, and peak.** When a month is over, EEX publishes the price at which each of its power futures settles, which is the average of the day-ahead auction over the contract's hours. We averaged the same auction over our hours for twelve months, December 2025 to November 2026, in 30 countries and price zones: 358 base prices, 143 Monday to Friday peaks and 12 Spanish Monday to Sunday peaks. All 513 match to the cent. Three more could not be compared, because some auction prices were missing. [`checks/eex_final_prices.json`](checks/eex_final_prices.json) lists them. That was on 19 December 2026, with the prices from energy-charts.info. On 30 December it was down, so we compared the 276 for the 14 countries and zones that SMARD.de has, and all match. Two of them, for Switzerland in November, are among the three.
 
 **Which clock.** Two EEX documents differ. The Contract Specifications say that hours are in the local time of each market (1.1.3). The Benchmark Statements, which set out how EEX works out the final prices, give 00:00 to 24:00 for base and 08:00 to 20:00 for peak in Central European time, for every country in Europe (section 3). EEX's power futures are all settled in cash, at those final prices, so `EEX_EUROPE` follows the Benchmark Statements.
 
@@ -59,7 +59,7 @@ We have not compared off-peak hours or British peak hours with published figures
 - Off-peak here is all of base without peak, weekends included. Some people mean only the nights, 19:00 to 07:00 in Britain.
 - Weeks are numbered by ISO 8601. The exchanges' rules say Monday to Sunday, not how to number them.
 
-To repeat it: `uv run python tools/check_delivery.py`, and `uv run python tools/check_eex_prices.py` for EEX's final prices. [`checks/power_delivery.json`](checks/power_delivery.json) and [`checks/eex_final_prices.json`](checks/eex_final_prices.json) have the results.
+To repeat it: `uv run python tools/check_delivery.py`, and `uv run python tools/check_eex_prices.py` for EEX's final prices, with `--smard` if energy-charts.info is down. [`checks/power_delivery.json`](checks/power_delivery.json) and [`checks/eex_final_prices.json`](checks/eex_final_prices.json) have the results.
 
 ## Gas days
 
@@ -109,11 +109,11 @@ To repeat it: `uv run python tools/check_calendars.py`. [`checks/calendars.json`
 
 ## Average prices
 
-Germany's regulator, the Bundesnetzagentur, publishes the day-ahead price of every hour, and of every quarter hour since they began on 1 October 2025. It also publishes its own average for each day, month and year. We averaged the prices and compared: 2,903 days, 94 months and 7 years, from 1 January 2019 to 13 December 2026. All match to the cent, which is as far as it prints them.
+Germany's regulator, the Bundesnetzagentur, publishes the day-ahead price of every hour, and of every quarter hour since they began on 1 October 2025. It also publishes its own average for each day, month and year. We averaged the prices and compared: 2,919 days, 95 months and 7 years, from 1 January 2019 to 28 December 2026. All match to the cent, which is as far as it prints them.
 
 2025 is the hardest year: 6,551 hours up to September, then 8,836 quarter hours. We average each part, and `implied_price` weights the two by their hours. The answer is the published €89.32. Counting every price the same would give €90.97, because the quarter hours would count four times.
 
-On 15 December 2026 it had no prices for 21 November 2026, and no average for that day or that month. So those two are not compared.
+On 15 December 2026 it had no prices for 21 November 2026, and no average for that day or that month. It has them now, so none is left out.
 
 The repository has none of these prices, only how they compared. SMARD says that it is reviewing the licence for wholesale prices, so check its terms before you publish any yourself.
 
