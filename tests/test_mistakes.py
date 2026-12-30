@@ -41,7 +41,10 @@ MISTAKES = {
         )
     ],
     "instructions in the order they arrive": [
-        ("sorted(acceptances, key=lambda acceptance: acceptance.number)", "list(acceptances)")
+        (
+            'sorted(require_each(acceptances, Acceptance, "acceptance"), key=lambda acceptance: acceptance.number)',
+            "list(acceptances)",
+        )
     ],
     "each instruction measured from the plan": [
         ("zip(issued, pairwise(levels), strict=True)", "zip(issued, ((levels[0], x) for x in levels[1:]), strict=True)")

@@ -64,12 +64,26 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
-from decimal import Decimal
-from typing import NamedTuple, overload
 from zoneinfo import ZoneInfo
 
-from commodities._checks import require_aware, require_date, require_int, require_number, require_once
+from commodities._checks import require_int
 from commodities._clock import clock_time
+from commodities._delivery import (
+    DAY,
+    Delivery,
+    Interval,
+    days,
+    from_pieces,
+    in_order,
+    month,
+    quarter,
+    require_from_1,
+    summer,
+    week,
+    weekend,
+    winter,
+    year,
+)
 
 __all__ = [
     "EEX_EUROPE",
@@ -89,130 +103,6 @@ __all__ = [
     "winter",
     "year",
 ]
-
-_DAY = dt.timedelta(days=1)
-_HOUR = dt.timedelta(hours=1)
-
-
-class Interval(NamedTuple):
-    """A stretch of time, in UTC. The end is not included."""
-
-    start: dt.datetime
-    end: dt.datetime
-
-
-@dataclass(frozen=True, slots=True)
-class Delivery:
-    """The hours a contract covers. Get one from a `Convention`, such as `EEX_EUROPE`, or make one from intervals.
-
-    - `intervals`: each unbroken stretch, in order. Base over a month is one. Peak is one for each weekday.
-
-    Your own can be in any timezone. They are kept in UTC, and those that touch become one.
-
-    Raises ValueError for intervals that overlap, are out of order, or are not a whole number of hours, at least one.
-    Also for a time that has no timezone, or that the clocks skipped. Raises TypeError for a time that is not a
-    datetime.
-    """
-
-    intervals: tuple[Interval, ...]
-
-    def __post_init__(self) -> None:
-        joined: list[Interval] = []
-        for given in self.intervals:
-            start, end = (require_aware(time, name) for time, name in zip(given, Interval._fields, strict=True))
-            if end <= start or (end - start) % _HOUR:
-                raise ValueError(f"{start} to {end} must be a whole number of hours, at least one")
-            if joined and start < joined[-1].end:
-                raise ValueError(f"the interval from {start} must not start before the last one ends")
-            if joined and start == joined[-1].end:
-                start = joined.pop().start
-            joined.append(Interval(start, end))
-        object.__setattr__(self, "intervals", tuple(joined))
-
-    @property
-    def start(self) -> dt.datetime:
-        """When delivery starts, in UTC. Raises ValueError if there are no hours, such as peak at a weekend."""
-        return self._some()[0].start
-
-    @property
-    def end(self) -> dt.datetime:
-        """When delivery ends, in UTC. Raises ValueError if there are no hours, such as peak at a weekend."""
-        return self._some()[-1].end
-
-    @property
-    def hours(self) -> int:
-        """How many hours there are, as time passes: a day when the clocks change has 23 or 25."""
-        return sum((end - start for start, end in self.intervals), dt.timedelta(0)) // _HOUR
-
-    @overload
-    def mwh(self, mw: float) -> float: ...
-    @overload
-    def mwh(self, mw: Decimal) -> Decimal: ...
-    def mwh(self, mw: float | Decimal) -> float | Decimal:
-        """The energy at a constant rate. Below zero if `mw` is, as for something sold.
-
-        Nothing is rounded: a Decimal keeps the digits of your decimal context, 28 unless changed.
-
-        Raises ValueError if `mw` is NaN or infinite. Raises TypeError if it is not a number.
-        """
-        require_number(mw, "mw")
-        return mw * self.hours
-
-    def split(self, minutes: int) -> tuple[Interval, ...]:
-        """Every period of 15, 30 or 60 minutes, in order.
-
-        Germany settles in quarter hours and Britain in half hours. `SettlementPeriod.containing(period.start)`, from
-        `commodities.power.gb`, gives the British number of a half hour.
-
-        Raises ValueError for any other length. Raises TypeError for a length that is not an int.
-
-        >>> len(EEX_GERMANY.base([dt.date(2027, 10, 31)]).split(15))
-        100
-        """
-        require_int(minutes, "minutes")
-        if minutes not in {15, 30, 60}:
-            raise ValueError(f"minutes must be 15, 30 or 60, not {minutes}")
-        step = dt.timedelta(minutes=minutes)
-        return tuple(
-            Interval(start + n * step, start + (n + 1) * step)
-            for start, end in self.intervals
-            for n in range((end - start) // step)
-        )
-
-    def overlap(self, other: Delivery) -> Delivery:
-        """The hours that are in both, such as the part of a year that is in March. It has no hours if none are.
-
-        Raises ValueError if they share part of an hour, which only intervals of your own can.
-
-        >>> EEX_EUROPE.peak(year(2027)).overlap(EEX_EUROPE.base(month(2027, 3))).hours
-        276
-        """
-        shared = []
-        ours, theirs = list(self.intervals[::-1]), list(other.intervals[::-1])
-        while ours and theirs:
-            start, end = max(ours[-1].start, theirs[-1].start), min(ours[-1].end, theirs[-1].end)
-            shared.append((start, end))
-            (ours if ours[-1].end == end else theirs).pop()
-        return _delivery(shared)
-
-    def _some(self) -> tuple[Interval, ...]:
-        if not self.intervals:
-            raise ValueError("there are no delivery hours on these days")
-        return self.intervals
-
-
-def _checked(on: Iterable[dt.date]) -> list[dt.date]:
-    """The days in order. Refuses a repeat, which would be delivered twice."""
-    listed = list(on)
-    for day in listed:
-        require_date(day, "day")
-    require_once(listed, "day")
-    return sorted(listed)
-
-
-def _delivery(pieces: Iterable[tuple[dt.datetime, dt.datetime]]) -> Delivery:
-    """Leaves out pieces with no length, such as an hour that the clocks skip."""
-    return Delivery(tuple(Interval(start, end) for start, end in pieces if start < end))
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,7 +146,7 @@ class Convention:
 
         Raises ValueError for a day given twice. Raises TypeError for anything that is not a date.
         """
-        return self.mon_sun_peak(day for day in _checked(on) if day.weekday() < 5)  # noqa: PLR2004
+        return self.mon_sun_peak(day for day in in_order(on) if day.weekday() < 5)  # noqa: PLR2004
 
     def mon_sun_peak(self, on: Iterable[dt.date]) -> Delivery:
         """The peak hours of every one of these days, Saturdays and Sundays included.
@@ -275,10 +165,10 @@ class Convention:
         >>> EEX_GERMANY.offpeak(month(2027, 3)).hours
         467
         """
-        on = _checked(on)
+        on = in_order(on)
         ends = sorted(time for shape in (self.base(on), self.peak(on)) for piece in shape.intervals for time in piece)
         # Peak is inside base. So in order of time, what is left is the first piece and then every second one.
-        return _delivery(zip(ends[::2], ends[1::2], strict=True))
+        return from_pieces(zip(ends[::2], ends[1::2], strict=True))
 
     def block(self, on: Iterable[dt.date], start: int, end: int) -> Delivery:
         """The same hours of each of these delivery days, by the local clock. An end of 24 is midnight.
@@ -301,13 +191,13 @@ class Convention:
         first, last = (start - self.day_starts) % 24, (end - self.day_starts) % 24 or 24
         if first >= last:
             raise ValueError(f"{start} to {end} is not inside a delivery day, which starts at {self.day_starts}")
-        return _delivery((self._at(day, first), self._at(day, last)) for day in _checked(on))
+        return from_pieces((self._at(day, first), self._at(day, last)) for day in in_order(on))
 
     def _at(self, day: dt.date, hours: int) -> dt.datetime:
         """When the clocks have moved on this many hours since the delivery day started."""
         later, hour = divmod(self.day_starts + hours, 24)
         evening_before = 1 if self.day_starts else 0
-        return clock_time(day + (later - evening_before) * _DAY, hour, self.timezone)
+        return clock_time(day + (later - evening_before) * DAY, hour, self.timezone)
 
 
 EEX_EUROPE = Convention("EEX Power Futures", ZoneInfo("Europe/Berlin"), day_starts=0, peak_hours=(8, 20))
@@ -337,88 +227,6 @@ def efa_block(on: Iterable[dt.date], number: int) -> Delivery:
     >>> efa_block([dt.date(2027, 3, 28)], 1).hours  # the clocks go forward at 01:00
     3
     """
-    _require_from_1(number, 6, "EFA block")
+    require_from_1(number, 6, "EFA block")
     start = ICE_BRITAIN.day_starts + 4 * (number - 1)
     return ICE_BRITAIN.block(on, start % 24, (start + 4) % 24)
-
-
-def days(first: dt.date, last: dt.date) -> tuple[dt.date, ...]:
-    """Every day from the first to the last, both included.
-
-    Raises ValueError if the last is before the first. Raises TypeError for anything that is not a date.
-    """
-    require_date(first, "first")
-    require_date(last, "last")
-    if last < first:
-        raise ValueError(f"the last day, {last}, is before the first, {first}")
-    return tuple(first + n * _DAY for n in range((last - first).days + 1))
-
-
-def week(year: int, number: int) -> tuple[dt.date, ...]:
-    """Monday to Sunday of a numbered week (ISO 8601). Week 1 is the one with the year's first Thursday.
-
-    Raises ValueError for a week the year does not have. Raises TypeError for anything that is not an int.
-
-    >>> week(2027, 1)[0], week(2026, 53)[-1]
-    (datetime.date(2027, 1, 4), datetime.date(2027, 1, 3))
-    """
-    require_int(year, "year")
-    require_int(number, "week")
-    monday = dt.date.fromisocalendar(year, number, 1)
-    return days(monday, monday + 6 * _DAY)
-
-
-def weekend(year: int, number: int) -> tuple[dt.date, ...]:
-    """Saturday and Sunday of a numbered week.
-
-    Raises ValueError for a week the year does not have. Raises TypeError for anything that is not an int.
-    """
-    return week(year, number)[5:]
-
-
-def month(year: int, number: int) -> tuple[dt.date, ...]:
-    """Every day of a calendar month.
-
-    Raises ValueError for a month that is not 1 to 12. Raises TypeError for anything that is not an int.
-    """
-    return _months(year, _require_from_1(number, 12, "month"), 1)
-
-
-def quarter(year: int, number: int) -> tuple[dt.date, ...]:
-    """Every day of three months. Quarter 1 starts in January.
-
-    Raises ValueError for a quarter that is not 1 to 4. Raises TypeError for anything that is not an int.
-    """
-    return _months(year, 3 * _require_from_1(number, 4, "quarter") - 2, 3)
-
-
-def summer(year: int) -> tuple[dt.date, ...]:
-    """April to September. Raises TypeError for a year that is not an int."""
-    return _months(year, 4, 6)
-
-
-def winter(year: int) -> tuple[dt.date, ...]:
-    """October to March, named after the year it starts. Raises TypeError for a year that is not an int.
-
-    >>> winter(2027)[-1]
-    datetime.date(2028, 3, 31)
-    """
-    return _months(year, 10, 6)
-
-
-def year(number: int) -> tuple[dt.date, ...]:
-    """Every day of a calendar year. Raises TypeError for a year that is not an int."""
-    return _months(number, 1, 12)
-
-
-def _months(year: int, first: int, count: int) -> tuple[dt.date, ...]:
-    require_int(year, "year")
-    later, month = divmod(first - 1 + count, 12)
-    return days(dt.date(year, first, 1), dt.date(year + later, month + 1, 1) - _DAY)
-
-
-def _require_from_1(number: int, last: int, name: str) -> int:
-    require_int(number, name)
-    if not 1 <= number <= last:
-        raise ValueError(f"{name} must be 1 to {last}, not {number}")
-    return number

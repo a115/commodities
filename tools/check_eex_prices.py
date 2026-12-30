@@ -2,6 +2,7 @@
 
     uv run python tools/check_eex_prices.py             # every month in NOTICES
     uv run python tools/check_eex_prices.py 2026-03     # only these
+    uv run python tools/check_eex_prices.py --smard     # from SMARD.de, if energy-charts.info is down
 
 When a month is over, EEX publishes the price at which each of its power futures settles: the average of the day-ahead
 auction over the contract's hours. We average the same auction over our hours, from energy-charts.info, and the two must
@@ -9,6 +10,9 @@ agree to the cent. Where a country's own clock is not the German one, we also av
 to see which of them EEX means.
 
 Not compared, because energy-charts.info doesn't have the prices: Britain, Italy, Japan and the Nordic system price.
+
+The Bundesnetzagentur (SMARD.de) has the prices of 14 of the 30 countries and zones. With `--smard` we compare those,
+and nothing is excluded, because it lacks none of their prices.
 
 It takes about five minutes, because energy-charts.info limits how fast it answers. It prints what it compared, but not
 the prices, which are not ours to publish. For the months in `checks/eex_contracts.txt`, every price listed there must
@@ -30,6 +34,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
@@ -41,6 +46,7 @@ from commodities.power.delivery import EEX_EUROPE, Convention, Delivery, month
 from commodities.power.prices import average_price
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a file, only tools/ would be on the path
+from tools.check_prices import series
 from tools.complete import complete, completeness
 
 EEX = "https://www.eex.com/fileadmin/Global/News/EEX/EEX_Customer_Information/"
@@ -68,6 +74,11 @@ AREAS = {
     "Nordic DK1": "DK1", "Nordic DK2": "DK2", "Nordic Finland": "FI", "Nordic NO1": "NO1", "Nordic NO2": "NO2",
     "Nordic NO3": "NO3", "Nordic NO4": "NO4", "Nordic NO5": "NO5", "Nordic SE1": "SE1", "Nordic SE2": "SE2",
     "Nordic SE3": "SE3", "Nordic SE4": "SE4",
+}  # fmt: skip
+# The numbers of SMARD's charts of the day-ahead price in each area.
+SMARD = {
+    "AT": 4170, "BE": 4996, "CH": 259, "CZ": 261, "DE-LU": 4169, "DK1": 252, "DK2": 253, "FR": 254, "HU": 262,
+    "NL": 256, "NO2": 4997, "PL": 257, "SE4": 258, "SI": 260,
 }  # fmt: skip
 OTHER_CLOCKS = {
     "Bulgarian": "Europe/Sofia",
@@ -127,6 +138,12 @@ def auction(area: str, first: dt.date, last: dt.date) -> dict[dt.datetime, Decim
     return {dt.datetime.fromtimestamp(int(second), dt.UTC): price for second, price in pairs if price is not None}
 
 
+def auction_from_smard(area: str, first: dt.date, last: dt.date) -> dict[dt.datetime, Decimal]:
+    pairs = series("quarterhour", first, last, SMARD[area])
+    require_once((start for start, _ in pairs), f"{area} time")
+    return dict(pairs)
+
+
 def hours_of(convention: Convention, shape: str, on: tuple[dt.date, ...]) -> Delivery:
     if shape == "Base":
         return convention.base(on)
@@ -142,11 +159,18 @@ def average(delivery: Delivery, prices: dict[dt.datetime, Decimal]) -> Decimal:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare our base and peak hours with EEX's final prices.")
     parser.add_argument("months", nargs="*", help="such as 2026-03")
-    names = sorted(parser.parse_args().months) or list(NOTICES)
+    parser.add_argument("--smard", action="store_true", help="take the prices from SMARD.de, which has 14 areas")
+    given = parser.parse_args()
+    names = sorted(given.months) or list(NOTICES)
     listed = {name: month(*map(int, name.split("-"))) for name in names}
     notices = {name: final_prices(name) for name in names}
-    prices = {code: auction(code, listed[names[0]][0], listed[names[-1]][-1]) for code in AREAS.values()}
-    results = compare(listed, notices, prices)
+    first, last = listed[names[0]][0], listed[names[-1]][-1]
+    if given.smard:
+        with ThreadPoolExecutor(4) as pool:
+            found = pool.map(lambda code: auction_from_smard(code, first, last), SMARD)
+            results = compare(listed, notices, dict(zip(SMARD, found, strict=True)), smard=True)
+    else:
+        results = compare(listed, notices, {code: auction(code, first, last) for code in AREAS.values()})
     print(json.dumps(results, indent=1))
     return 0 if complete(results) and not results["differ"] else 1
 
@@ -155,14 +179,18 @@ def compare(
     listed: dict[str, tuple[dt.date, ...]],
     notices: dict[str, list[tuple[str, str, Decimal]]],
     prices: dict[str, dict[dt.datetime, Decimal]],
+    *,
+    smard: bool = False,
 ) -> dict[str, Any]:
     """Each final price that EEX lists for a country in AREAS, against our average of the auction over our hours."""
+    areas = {area: code for area, code in AREAS.items() if not smard or code in SMARD}
+    keys = [key for key in [*EXPECTED, *EXCLUDED] if key[8:].startswith(tuple(f"{area} " for area in areas))]
     count: dict[str, Counter[str]] = {}
     local = {"compared": 0, "would also match on the local clock": 0}
     compared: list[str] = []
     differ: list[str] = []
     no_price: list[str] = []
-    for area, code in AREAS.items():
+    for area, code in areas.items():
         for name, on in listed.items():
             for _, shape, final in (row for row in notices[name] if row[0] == area):
                 what = f"{name} {area} {shape}"
@@ -183,10 +211,10 @@ def compare(
                     local["would also match on the local clock"] += (
                         average(hours_of(clock, shape, on), prices[code]) == final
                     )
-    covered = {key[:7] for key in [*EXPECTED, *EXCLUDED]}
+    covered = {key[:7] for key in keys}
     later = [name for name in listed if name not in covered]
-    expected = [key for key in [*EXPECTED, *EXCLUDED] if key[:7] in listed] + [
-        f"{name} {area} {shape}" for name in later for area, shape, _ in notices[name] if area in AREAS
+    expected = [key for key in keys if key[:7] in listed] + [
+        f"{name} {area} {shape}" for name in later for area, shape, _ in notices[name] if area in areas
     ]
     return {
         "checked only against what the notice lists": later,
@@ -196,8 +224,8 @@ def compare(
         "differ": differ,
         "where the local clock is not the German one": local,
         "auction prices missing": no_price,
-        "not compared": sorted({area for rows in notices.values() for area, _, _ in rows} - AREAS.keys()),
-    } | completeness(expected, compared, EXCLUDED)
+        "not compared": sorted({area for rows in notices.values() for area, _, _ in rows} - areas.keys()),
+    } | completeness(expected, compared, {} if smard else EXCLUDED)
 
 
 if __name__ == "__main__":

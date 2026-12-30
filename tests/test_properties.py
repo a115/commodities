@@ -1,10 +1,11 @@
 """What must hold for any plan, pairs and instructions, not only the hand-worked ones."""
 
 import datetime as dt
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from itertools import pairwise, permutations
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -154,3 +155,26 @@ def test_non_delivery_worked_out_a_second_way(
         assert cashflow(order, loss_multiplier=loss) == to_decimal(Fraction(paid) * Fraction(loss))
         if order == tuple(pairs):  # pairs at one price are taken in the order given
             assert [(x.pair, x.side, x.volume, x.charge) for x in result.lines] == lines
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+@pytest.mark.parametrize(("level", "step"), [("100", "1E-17"), ("1E+400", "1"), ("1E+400", "1E-17")])
+def test_no_digit_is_lost_however_large_or_small_the_levels(level: str, step: str, sign: int) -> None:
+    """A float keeps 17 digits and stops at about 1E+308, so nothing on the way to the answer can be one."""
+
+    def flat(mw: Fraction) -> tuple[Ramp, ...]:
+        with localcontext(prec=1_000):
+            exact = Decimal(mw.numerator) / mw.denominator
+        return (Ramp(PERIOD.start, PERIOD.end, exact, exact),)
+
+    plan, moved = sign * Fraction(level), sign * Fraction(step)
+    for pairs in ([], [BidOffer(sign, sign * Decimal(1), Decimal(0), Decimal(0))]):
+        result = accepted_volumes(PERIOD, plan=flat(plan), pairs=pairs, acceptances=[Acceptance(1, flat(plan + moved))])
+        assert [line.offer_volume + line.bid_volume for line in result.lines] == [Decimal(step) * sign / 2]
+
+
+def test_a_pair_with_an_enormous_number_is_refused_like_any_other() -> None:
+    for sign in (1, -1):
+        pair = BidOffer(sign * 10**400, Decimal(0), Decimal(0), Decimal(0))
+        with pytest.raises(ValueError, match=f"pair {sign} is missing"):
+            accepted_volumes(PERIOD, plan=ramps([(0, 0), (30, 0)]), pairs=[pair], acceptances=[])

@@ -31,16 +31,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a file
 from tools.complete import complete, completeness
 
 RECORD = Path(__file__).resolve().parent.parent / "checks" / "power_prices.json"
-SMARD = "https://www.smard.de/app/chart_data/4169/DE/"
+SMARD = "https://www.smard.de/app/chart_data/"
+GERMANY = 4169  # the number of its chart of day-ahead prices
 FIRST = dt.date(2019, 1, 1)  # the first whole year of the German and Luxembourg price
 QUARTER_HOURS = dt.date(2025, 10, 1)
 BERLIN = ZoneInfo("Europe/Berlin")
 Prices = dict[dt.datetime, Decimal]
-# What they have published neither the prices nor the average of, by the first day. Seen on 15 December 2026.
-EXCLUDED = {
-    "day": {"2026-11-21": "SMARD has no prices for 21 November 2026, and no average"},
-    "month": {"2026-11-01": "SMARD has no average for November 2026, and not every price: 21 November is missing"},
-}
+# What they have published neither the prices nor the average of, as {"day": {its first day: the reason}}. Until late in
+# December 2026 that was 21 November 2026, and the month it is in.
+EXCLUDED: dict[str, dict[str, str]] = {}
 
 
 def published(name: str) -> Any:
@@ -49,15 +48,15 @@ def published(name: str) -> Any:
         return json.load(response, parse_float=Decimal, parse_int=Decimal)
 
 
-def series(resolution: str, first: dt.date, last: dt.date) -> list[tuple[dt.datetime, Decimal]]:
-    """Every price they give at this resolution for these days, and when it starts, repeats and all."""
+def series(resolution: str, first: dt.date, last: dt.date, chart: int = GERMANY) -> list[tuple[dt.datetime, Decimal]]:
+    """Every price in a chart at this resolution for these days, and when it starts, repeats and all."""
     wanted = EEX_GERMANY.base([first]).start, EEX_GERMANY.base([last]).end
-    files = [int(n) for n in published(f"index_{resolution}.json")["timestamps"]]
+    files = [int(n) for n in published(f"{chart}/DE/index_{resolution}.json")["timestamps"]]
     ends = [*files[1:], int(wanted[1].timestamp() * 1000) + 1]
     found = []
     for file, end in zip(files, ends, strict=True):
         if end > wanted[0].timestamp() * 1000 and file < wanted[1].timestamp() * 1000:
-            for at, price in published(f"4169_DE_{resolution}_{file}.json")["series"]:
+            for at, price in published(f"{chart}/DE/{chart}_DE_{resolution}_{file}.json")["series"]:
                 start = dt.datetime.fromtimestamp(int(at) / 1000, dt.UTC)
                 if price is not None and wanted[0] <= start < wanted[1]:
                     found.append((start, Decimal(price)))

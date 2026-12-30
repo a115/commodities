@@ -3,6 +3,7 @@
 import datetime as dt
 import json
 import math
+import re
 from collections.abc import Callable
 from contextlib import suppress
 from decimal import Decimal, localcontext
@@ -416,3 +417,11 @@ def test_a_pandas_column_of_generation() -> None:
     answer = capture_price(hours, column.items(), solar.items(), minutes=60, generation_minutes=15)
     assert type(answer) is float
     assert answer == pytest.approx(340 / 15, rel=1e-15)
+
+
+def test_the_first_generation_below_zero_is_named() -> None:
+    noon = EEX_GERMANY.block([dt.date(2027, 6, 7)], 11, 14)
+    starts = [hour.start for hour in noon.split(60)]
+    prices = [(start, 50.0) for start in starts]
+    with pytest.raises(ValueError, match=re.escape(str(starts[1]))):
+        capture_price(noon, prices, [(starts[2], -1.0), (starts[1], -1.0), (starts[0], 1.0)], minutes=60)

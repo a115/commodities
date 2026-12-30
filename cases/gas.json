@@ -1,0 +1,525 @@
+{
+ "about": "The hours of gas contracts, and units of gas. Each answer was worked out from the rule and the calendar, and written here by hand. The library never writes this file. British gas days and therms are in gb.json.",
+ "clock_changes": "Last Sunday of March and of October, at 01:00 UTC. In 2027: 28 March and 31 October. In 2026: 25 October.",
+ "sources": {
+  "TTF and THE": "Commission Regulation (EU) 2017/459, Article 3(16), and before it (EU) No 984/2013, Article 3(7), from 1 November 2015: 05:00 to 05:00 UTC in winter, 04:00 to 04:00 UTC in summer time",
+  "NBP": "Uniform Network Code as changed by modification 0461, from 1 October 2015",
+  "MMBtu": "Units of Measurement Regulations 1995, Schedule: a British thermal unit is 1.05505585257348 kJ",
+  "net and gross": "Digest of UK Energy Statistics 2026, tables A.1 and A.2: 0.9 for natural gas"
+ },
+ "gas_delivery": [
+  {
+   "why": "31 days of 24 hours, less the hour lost on Saturday 27 March's gas day",
+   "hub": "TTF",
+   "days": [
+    "month",
+    2027,
+    3
+   ],
+   "hours": 743,
+   "mw": "1",
+   "mwh": "743",
+   "start": "2027-03-01T05:00:00Z",
+   "end": "2027-04-01T04:00:00Z"
+  },
+  {
+   "why": "31 days of 24 hours, and the hour gained on Saturday 30 October's gas day",
+   "hub": "TTF",
+   "days": [
+    "month",
+    2027,
+    10
+   ],
+   "hours": 745,
+   "mw": "5",
+   "mwh": "3725",
+   "start": "2027-10-01T04:00:00Z",
+   "end": "2027-11-01T05:00:00Z"
+  },
+  {
+   "why": "31 x 24, and 50 lots of 1 MW",
+   "hub": "TTF",
+   "days": [
+    "month",
+    2026,
+    12
+   ],
+   "hours": 744,
+   "mw": "50",
+   "mwh": "37200",
+   "start": "2026-12-01T05:00:00Z",
+   "end": "2027-01-01T05:00:00Z"
+  },
+  {
+   "why": "a leap year: 29 x 24",
+   "hub": "TTF",
+   "days": [
+    "month",
+    2028,
+    2
+   ],
+   "hours": 696
+  },
+  {
+   "why": "selling 10 MW: the same energy, below zero",
+   "hub": "TTF",
+   "days": [
+    "month",
+    2027,
+    3
+   ],
+   "hours": 743,
+   "mw": "-10",
+   "mwh": "-7430"
+  },
+  {
+   "why": "the clocks go forward on Sunday, inside Saturday's gas day",
+   "hub": "TTF",
+   "days": [
+    "days",
+    "2027-03-27",
+    "2027-03-27"
+   ],
+   "hours": 23,
+   "start": "2027-03-27T05:00:00Z",
+   "end": "2027-03-28T04:00:00Z"
+  },
+  {
+   "why": "Sunday's gas day starts after the clocks have gone forward",
+   "hub": "TTF",
+   "days": [
+    "days",
+    "2027-03-28",
+    "2027-03-28"
+   ],
+   "hours": 24,
+   "start": "2027-03-28T04:00:00Z",
+   "end": "2027-03-29T04:00:00Z"
+  },
+  {
+   "why": "the clocks go back on Sunday, inside Saturday's gas day",
+   "hub": "TTF",
+   "days": [
+    "days",
+    "2027-10-30",
+    "2027-10-30"
+   ],
+   "hours": 25,
+   "start": "2027-10-30T04:00:00Z",
+   "end": "2027-10-31T05:00:00Z"
+  },
+  {
+   "why": "Sunday's gas day starts after the clocks have gone back",
+   "hub": "TTF",
+   "days": [
+    "days",
+    "2027-10-31",
+    "2027-10-31"
+   ],
+   "hours": 24,
+   "start": "2027-10-31T05:00:00Z",
+   "end": "2027-11-01T05:00:00Z"
+  },
+  {
+   "why": "Saturday 27 March has 23 hours and Sunday has 24",
+   "hub": "TTF",
+   "days": [
+    "weekend",
+    2027,
+    12
+   ],
+   "hours": 47,
+   "start": "2027-03-27T05:00:00Z",
+   "end": "2027-03-29T04:00:00Z"
+  },
+  {
+   "why": "Monday 22 to Sunday 28 March: 7 x 24, less an hour",
+   "hub": "TTF",
+   "days": [
+    "week",
+    2027,
+    12
+   ],
+   "hours": 167
+  },
+  {
+   "why": "182 days from October to March. The hour gained on 24 October and the one lost on 27 March cancel out",
+   "hub": "TTF",
+   "days": [
+    "winter",
+    2026
+   ],
+   "hours": 4368,
+   "start": "2026-10-01T04:00:00Z",
+   "end": "2027-04-01T04:00:00Z"
+  },
+  {
+   "why": "183 x 24: the clocks don't change from April to September",
+   "hub": "TTF",
+   "days": [
+    "summer",
+    2027
+   ],
+   "hours": 4392,
+   "start": "2027-04-01T04:00:00Z",
+   "end": "2027-10-01T04:00:00Z"
+  },
+  {
+   "why": "366 x 24: the hours lost and gained cancel out",
+   "hub": "TTF",
+   "days": [
+    "year",
+    2028
+   ],
+   "hours": 8784,
+   "start": "2028-01-01T05:00:00Z",
+   "end": "2029-01-01T05:00:00Z"
+  },
+  {
+   "why": "two days with a day between them",
+   "hub": "TTF",
+   "days": [
+    "list",
+    "2027-01-05",
+    "2027-01-07"
+   ],
+   "hours": 48
+  },
+  {
+   "why": "the first day of the EU rule",
+   "hub": "TTF",
+   "days": [
+    "days",
+    "2015-11-01",
+    "2015-11-01"
+   ],
+   "hours": 24,
+   "start": "2015-11-01T05:00:00Z",
+   "end": "2015-11-02T05:00:00Z"
+  },
+  {
+   "why": "90 days of 24 hours, less the hour lost in March",
+   "hub": "THE",
+   "days": [
+    "quarter",
+    2027,
+    1
+   ],
+   "hours": 2159,
+   "mw": "2",
+   "mwh": "4318",
+   "start": "2027-01-01T05:00:00Z",
+   "end": "2027-04-01T04:00:00Z"
+  },
+  {
+   "why": "06:00 in summer is 04:00 UTC",
+   "hub": "THE",
+   "days": [
+    "days",
+    "2027-07-01",
+    "2027-07-01"
+   ],
+   "hours": 24,
+   "start": "2027-07-01T04:00:00Z",
+   "end": "2027-07-02T04:00:00Z"
+  },
+  {
+   "why": "05:00 in Britain is 06:00 in the Netherlands, so these are TTF's hours",
+   "hub": "NBP",
+   "days": [
+    "month",
+    2027,
+    3
+   ],
+   "hours": 743,
+   "start": "2027-03-01T05:00:00Z",
+   "end": "2027-04-01T04:00:00Z"
+  },
+  {
+   "why": "the clocks go back in Britain at the same moment",
+   "hub": "NBP",
+   "days": [
+    "days",
+    "2027-10-30",
+    "2027-10-30"
+   ],
+   "hours": 25,
+   "start": "2027-10-30T04:00:00Z",
+   "end": "2027-10-31T05:00:00Z"
+  },
+  {
+   "why": "the first gas day to start at 05:00 in Britain",
+   "hub": "NBP",
+   "days": [
+    "days",
+    "2015-10-01",
+    "2015-10-01"
+   ],
+   "hours": 24,
+   "start": "2015-10-01T04:00:00Z",
+   "end": "2015-10-02T04:00:00Z"
+  }
+ ],
+ "gas_delivery_refused": [
+  {
+   "why": "before the EU rule applied, on 1 November 2015",
+   "hub": "TTF",
+   "days": [
+    "days",
+    "2015-10-31",
+    "2015-11-02"
+   ]
+  },
+  {
+   "why": "the same rule, in Germany",
+   "hub": "THE",
+   "days": [
+    "days",
+    "2015-10-31",
+    "2015-10-31"
+   ]
+  },
+  {
+   "why": "British gas days ran from 06:00 until then",
+   "hub": "NBP",
+   "days": [
+    "days",
+    "2015-09-30",
+    "2015-10-02"
+   ]
+  },
+  {
+   "why": "a day given twice would be delivered twice",
+   "hub": "TTF",
+   "days": [
+    "list",
+    "2027-01-05",
+    "2027-01-05"
+   ]
+  }
+ ],
+ "hub_day": [
+  {
+   "why": "a second before 06:00 on New Year's Day is still the last gas day of 2026",
+   "hub": "TTF",
+   "instant": "2027-01-01T04:59:59Z",
+   "date": "2026-12-31"
+  },
+  {
+   "why": "the instant a gas day ends belongs to the next one",
+   "hub": "TTF",
+   "instant": "2027-01-01T05:00:00Z",
+   "date": "2027-01-01"
+  },
+  {
+   "why": "in summer 06:00 is 04:00 UTC",
+   "hub": "TTF",
+   "instant": "2027-07-01T03:59:59Z",
+   "date": "2027-06-30"
+  },
+  {
+   "why": "in summer 06:00 is 04:00 UTC",
+   "hub": "TTF",
+   "instant": "2027-07-01T04:00:00Z",
+   "date": "2027-07-01"
+  },
+  {
+   "why": "the last second of the short gas day",
+   "hub": "TTF",
+   "instant": "2027-03-28T03:59:59Z",
+   "date": "2027-03-27"
+  },
+  {
+   "why": "the last second of the long gas day",
+   "hub": "TTF",
+   "instant": "2027-10-31T04:59:59Z",
+   "date": "2027-10-30"
+  },
+  {
+   "why": "the second time that the clocks show 02:30",
+   "hub": "THE",
+   "instant": "2027-10-31T02:30:00+01:00",
+   "date": "2027-10-30"
+  },
+  {
+   "why": "06:00 by the German clock",
+   "hub": "THE",
+   "instant": "2027-07-01T06:00:00+02:00",
+   "date": "2027-07-01"
+  },
+  {
+   "why": "a second before 05:00 in Britain",
+   "hub": "NBP",
+   "instant": "2027-01-01T04:59:59Z",
+   "date": "2026-12-31"
+  },
+  {
+   "why": "05:00 by the British clock",
+   "hub": "NBP",
+   "instant": "2027-07-01T05:00:00+01:00",
+   "date": "2027-07-01"
+  }
+ ],
+ "hub_day_refused": [
+  {
+   "why": "still the gas day of 31 October 2015, before the EU rule",
+   "hub": "TTF",
+   "instant": "2015-11-01T04:59:59Z"
+  },
+  {
+   "why": "still the gas day of 30 September 2015, which ran from 06:00",
+   "hub": "NBP",
+   "instant": "2015-10-01T03:59:59Z"
+  }
+ ],
+ "mmbtu_to_mwh": [
+  {
+   "why": "1,055.05585257348 MJ divided by 3,600, exact",
+   "mmbtu": "1",
+   "mwh": "0.2930710701593"
+  },
+  {
+   "why": "one lot of the TTF futures sold in dollars, exact",
+   "mmbtu": "10000",
+   "mwh": "2930.710701593"
+  }
+ ],
+ "usd_per_mmbtu_to_eur_per_mwh": [
+  {
+   "why": "10.35 / 1.15 is 9 euros per MMBtu, divided by 0.2930710701593",
+   "price": "10.35",
+   "usd_per_eur": "1.15",
+   "answer": "30.709274700",
+   "within": "0.000000001"
+  },
+  {
+   "why": "a euro worth less than a dollar, as in September 2022",
+   "price": "8.50",
+   "usd_per_eur": "0.96",
+   "answer": "30.211670711",
+   "within": "0.000000001"
+  },
+  {
+   "why": "prices can be below zero: -1 / 0.2930710701593",
+   "price": "-1.15",
+   "usd_per_eur": "1.15",
+   "answer": "-3.412141633",
+   "within": "0.000000001"
+  }
+ ],
+ "eur_per_mwh_to_usd_per_mmbtu": [
+  {
+   "why": "30.70 x 1.15 is 35.305 dollars per MWh, times 0.2930710701593",
+   "price": "30.70",
+   "usd_per_eur": "1.15",
+   "answer": "10.346874132",
+   "within": "0.000000001"
+  }
+ ],
+ "exchange_rate_refused": [
+  {
+   "why": "a rate of zero",
+   "usd_per_eur": "0"
+  },
+  {
+   "why": "a rate below zero",
+   "usd_per_eur": "-1.15"
+  }
+ ],
+ "net_to_gross_efficiency": [
+  {
+   "why": "60% of the net heat is 54% of the gross: 0.60 x 0.9",
+   "net": "0.60",
+   "net_per_gross": "0.9",
+   "gross": "0.54",
+   "within": "0"
+  },
+  {
+   "why": "0.555 x 0.9016",
+   "net": "0.555",
+   "net_per_gross": "0.9016",
+   "gross": "0.500388",
+   "within": "0"
+  },
+  {
+   "why": "a boiler that recovers the heat of the steam: 105% of the net heat",
+   "net": "1.05",
+   "net_per_gross": "0.9",
+   "gross": "0.945",
+   "within": "0"
+  },
+  {
+   "why": "all of the gross heat, the most there is",
+   "net": "1.25",
+   "net_per_gross": "0.8",
+   "gross": "1",
+   "within": "0"
+  },
+  {
+   "why": "a fuel with no hydrogen makes no steam, so its gross and net heat are the same",
+   "net": "0.4",
+   "net_per_gross": "1",
+   "gross": "0.4",
+   "within": "0"
+  }
+ ],
+ "net_to_gross_efficiency_refused": [
+  {
+   "why": "a percentage: 55.5 for 55.5%",
+   "efficiency": "55.5",
+   "net_per_gross": "0.9"
+  },
+  {
+   "why": "gross per net, upside down",
+   "efficiency": "0.6",
+   "net_per_gross": "1.11"
+  },
+  {
+   "why": "more than all of the gross heat: 1.2 x 0.9 is 1.08",
+   "efficiency": "1.2",
+   "net_per_gross": "0.9"
+  },
+  {
+   "why": "an efficiency of zero",
+   "efficiency": "0",
+   "net_per_gross": "0.9"
+  },
+  {
+   "why": "an efficiency below zero",
+   "efficiency": "-0.5",
+   "net_per_gross": "0.9"
+  },
+  {
+   "why": "a ratio of zero",
+   "efficiency": "0.6",
+   "net_per_gross": "0"
+  },
+  {
+   "why": "a ratio below zero",
+   "efficiency": "0.6",
+   "net_per_gross": "-0.9"
+  }
+ ],
+ "gross_to_net_efficiency_refused": [
+  {
+   "why": "more than all of the gross heat",
+   "efficiency": "1.01",
+   "net_per_gross": "0.9"
+  },
+  {
+   "why": "gross per net, upside down",
+   "efficiency": "0.6",
+   "net_per_gross": "1.11"
+  },
+  {
+   "why": "an efficiency of zero",
+   "efficiency": "0",
+   "net_per_gross": "0.9"
+  },
+  {
+   "why": "a ratio of zero",
+   "efficiency": "0.6",
+   "net_per_gross": "0"
+  }
+ ]
+}

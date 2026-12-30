@@ -17,6 +17,10 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | Payments and non-delivery charges | The same | Section T, paragraphs 3.10, 3.11 and 4.8 |
 | System price | Days from 1 November 2018. Section T as in force from 29 October 2026, with the size limits of each earlier day | Section T, paragraphs 4.4 and 4.7.1 and Annex T-1; Elexon's [Imbalance Pricing Guidance](https://bscdocs.elexon.co.uk/guidance-notes/imbalance-pricing-guidance) for the size limits |
 | Gas day | From 1 October 2015. Before that, gas days ran from 06:00 | [Ofgem, 2015](https://www.ofgem.gov.uk/sites/default/files/docs/2015/04/140413_final_gas_day_statcon_1.pdf); Uniform Network Code modification 0461 |
+| Gas contract hours, TTF and THE | From 1 November 2015 | [Regulation (EU) 2017/459](https://eur-lex.europa.eu/eli/reg/2017/459/oj), Article 3(16), and before it [(EU) No 984/2013](https://eur-lex.europa.eu/eli/reg/2013/984/oj), Article 3(7); ICE's specification of the [Dutch TTF Natural Gas Futures](https://www.ice.com/products/27996665/Dutch-TTF-Natural-Gas-Futures); [EEX Contract Specifications 0106a](https://www.eex.com/fileadmin/EEX/Downloads/Rules/Contract_Specifications/20261120_EEX_Contract_Spezifications_0106a_E_FINAL.pdf), 1.2.1.1, 1.2.3 and 1.2.5. All read on 29 December 2026 |
+| Gas contract hours, NBP | From 1 October 2015 | The gas day, above; ICE's specification of the [UK NBP Natural Gas Futures](https://www.ice.com/products/910/UK-NBP-Natural-Gas-Futures) for its size, 1,000 therms a day. Read on 29 December 2026 |
+| MMBtu | | The British thermal unit in the Units of Measurement Regulations 1995, as for the therm |
+| Gross and net heat | You give the ratio | [Regulation (EU) 2015/703](https://eur-lex.europa.eu/eli/reg/2015/703/oj), Article 13, for gas being sold on its gross heat; [Digest of UK Energy Statistics 2026](https://www.gov.uk/government/statistics/dukes-calorific-values), tables A.1 and A.2, for 0.9 |
 | Therm | | [Units of Measurement Regulations 1995](https://www.legislation.gov.uk/uksi/1995/1804/schedule/made) |
 | Capture price | The arithmetic of Germany's monthly market value for solar | [EEG 2023, Anlage 1](https://www.gesetze-im-internet.de/eeg_2014/anlage_1.html), 3.3.2 and 3.3.4 for the value, 5.1 for the solar extrapolation, 5.2 for its publication; [§ 100 (43) and (44)](https://www.gesetze-im-internet.de/eeg_2014/__100.html) for hours until the auction moved to quarter hours. Read on 17 December 2026 |
 | TARGET business days | 2019 to 2029. The rule has no end; we cover the years whose Easter dates a published list confirms | [Guideline (EU) 2022/912 of the ECB](http://publications.europa.eu/resource/celex/32022O0912) (ECB/2022/8), Annex I, Appendix V, point 2, read on 17 December 2026; the same rule for TARGET2 in [Guideline ECB/2007/2](http://publications.europa.eu/resource/celex/32007O0002), Appendix V |
@@ -24,17 +28,17 @@ Most of the British electricity rules are in the Balancing and Settlement Code (
 | Holidays in the city of Madrid | 2019 to 2027 | The same BOE lists, the column of the Comunidad de Madrid; the city's two local days from the BOCM's yearly list of local holidays: [2019](https://www.bocm.es/boletin/CM_Orden_BOCM/2018/12/20/BOCM-20181220-15.PDF), [2020](https://www.bocm.es/boletin/CM_Orden_BOCM/2019/12/19/BOCM-20191219-15.PDF), [2021](https://www.bocm.es/boletin/CM_Orden_BOCM/2020/12/22/BOCM-20201222-16.PDF), [2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2021/12/20/BOCM-20211220-20.PDF), [2023](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/12/21/BOCM-20221221-29.PDF), [2024](https://www.bocm.es/boletin/CM_Orden_BOCM/2023/12/15/BOCM-20231215-27.PDF), [2025](https://www.bocm.es/boletin/CM_Orden_BOCM/2024/12/13/BOCM-20241213-23.PDF), [2026](https://www.bocm.es/boletin/CM_Orden_BOCM/2025/12/12/BOCM-20251212-34.PDF), [2027](https://www.bocm.es/boletin/CM_Orden_BOCM/2026/12/14/BOCM-20261214-29.PDF), read on 17 December 2026 |
 | Bank holidays in England and Wales | 2021 to 2029 | [gov.uk/bank-holidays.json](https://www.gov.uk/bank-holidays.json), read on 17 December 2026 |
 
-Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours, the average and capture prices, fixed-for-floating settlement, business days, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
+Every rule also has cases in `cases/`, worked out by hand from the source. The library never writes those files. For the contract hours of power and gas, the units of gas, the average and capture prices, fixed-for-floating settlement, business days, the Balancing Mechanism and the system price, we also put plausible mistakes into the code on purpose, and the tests check that the cases catch each one.
 
-Most rules are also worked out a second way, in [`tests/reference.py`](tests/reference.py): slowly, a minute at a time, on the exchange's own clock, in exact fractions, and with nothing from the library but its holiday lists, which are data, and its answers to compare. That covers the contract hours, the average, volume-weighted, capture and implied prices, fixed-for-floating settlement and business days. [`tests/test_against_reference.py`](tests/test_against_reference.py) gives both the same random inputs: days around both clock changes, prices in quarter hours with generation in quarter hours, half hours or hours, prices below zero, farms that generated nothing, peak hours with gaps between them, a value missing, given twice or a quarter of an hour late, and numbers from millionths to many millions. They must agree to the last digit, or both refuse. Each run tries 60 of each; `REFERENCE_EXAMPLES=1000` tries more.
+Most rules are also worked out a second way, in [`tests/reference.py`](tests/reference.py): slowly, a minute at a time, on the exchange's own clock, in exact fractions, and with nothing from the library but its holiday lists, which are data, and its answers to compare. That covers the contract hours of power and gas, the units of gas, the average, volume-weighted, capture and implied prices, fixed-for-floating settlement and business days. [`tests/test_against_reference.py`](tests/test_against_reference.py) gives both the same random inputs: days around both clock changes, prices in quarter hours with generation in quarter hours, half hours or hours, prices below zero, farms that generated nothing, peak hours with gaps between them, a value missing, given twice or a quarter of an hour late, and numbers from millionths to many millions. They must agree to the last digit, or both refuse. Each run tries 60 of each; `REFERENCE_EXAMPLES=1000` tries more.
 
 ## Contract hours
 
-**Germany.** Since 1 October 2025 the day-ahead auction has been in quarter hours. We compared every one up to 18 December 2026: 42,628 on 444 days, with 92 and 100 on the days the clocks changed. All match. The times come from the Bundesnetzagentur (SMARD.de), through energy-charts.info.
+**Germany.** Since 1 October 2025 the day-ahead auction has been in quarter hours. We compared every one up to 28 December 2026: 43,588 on 454 days, with 92 and 100 on the days the clocks changed. All match. The times come from the Bundesnetzagentur (SMARD.de).
 
-**Britain.** NESO, the grid operator, buys frequency response in EFA blocks, and publishes when each one starts and ends. We compared all 11,520 from 16 September 2021 to 18 December 2026. All match. The first 4,668 give the day and number of the block, so they also show that a delivery day is named after the day it ends on. The other 6,852 are in UTC. They include three blocks of 3 hours and three of 5, when the clocks changed.
+**Britain.** NESO, the grid operator, buys frequency response in EFA blocks, and publishes when each one starts and ends. We compared all 11,580 from 16 September 2021 to 28 December 2026. All match. The first 4,668 give the day and number of the block, so they also show that a delivery day is named after the day it ends on. The other 6,912 are in UTC. They include three blocks of 3 hours and three of 5, when the clocks changed.
 
-**The rest of Europe, and peak.** When a month is over, EEX publishes the price at which each of its power futures settles, which is the average of the day-ahead auction over the contract's hours. We averaged the same auction over our hours for twelve months, December 2025 to November 2026, in 30 countries and price zones: 358 base prices, 143 Monday to Friday peaks and 12 Spanish Monday to Sunday peaks. All 513 match to the cent. Three more could not be compared, because some auction prices were missing. [`checks/eex_final_prices.json`](checks/eex_final_prices.json) lists them.
+**The rest of Europe, and peak.** When a month is over, EEX publishes the price at which each of its power futures settles, which is the average of the day-ahead auction over the contract's hours. We averaged the same auction over our hours for twelve months, December 2025 to November 2026, in 30 countries and price zones: 358 base prices, 143 Monday to Friday peaks and 12 Spanish Monday to Sunday peaks. All 513 match to the cent. Three more could not be compared, because some auction prices were missing. [`checks/eex_final_prices.json`](checks/eex_final_prices.json) lists them. That was on 19 December 2026, with the prices from energy-charts.info. On 30 December it was down, so we compared the 276 for the 14 countries and zones that SMARD.de has, and all match. Two of them, for Switzerland in November, are among the three.
 
 **Which clock.** Two EEX documents differ. The Contract Specifications say that hours are in the local time of each market (1.1.3). The Benchmark Statements, which set out how EEX works out the final prices, give 00:00 to 24:00 for base and 08:00 to 20:00 for peak in Central European time, for every country in Europe (section 3). EEX's power futures are all settled in cash, at those final prices, so `EEX_EUROPE` follows the Benchmark Statements.
 
@@ -55,7 +59,34 @@ We have not compared off-peak hours or British peak hours with published figures
 - Off-peak here is all of base without peak, weekends included. Some people mean only the nights, 19:00 to 07:00 in Britain.
 - Weeks are numbered by ISO 8601. The exchanges' rules say Monday to Sunday, not how to number them.
 
-To repeat it: `uv run python tools/check_delivery.py`, and `uv run python tools/check_eex_prices.py` for EEX's final prices. [`checks/power_delivery.json`](checks/power_delivery.json) and [`checks/eex_final_prices.json`](checks/eex_final_prices.json) have the results.
+To repeat it: `uv run python tools/check_delivery.py`, and `uv run python tools/check_eex_prices.py` for EEX's final prices, with `--smard` if energy-charts.info is down. [`checks/power_delivery.json`](checks/power_delivery.json) and [`checks/eex_final_prices.json`](checks/eex_final_prices.json) have the results.
+
+## Gas days
+
+Pipeline operators report their flows for each gas day to ENTSOG's transparency platform, with the time that the day starts and ends. We chose one place for each hub that has a figure for every day, and compared all 1,457 gas days from 1 January 2023 to 27 December 2026: the storage at Zuidwending for TTF, the border at Brandov for THE, and the terminal at Milford Haven for NBP. All match, with four days of 23 hours and four of 25 at each.
+
+The platform is not clean everywhere. Some operators' days at some places start at 01:00, 05:00, 07:00 or 08:00 Central European time, and in 2022 so did 50 at Milford Haven. Those look like mistakes in how a time was sent, because the same operators' other days start at 06:00, but we can't show it. So this check says that our hours are the ones published at three places. It doesn't say that every figure on the platform follows them.
+
+We also worked the hours out in a second way, from the words of the regulation: 05:00 UTC in winter and 04:00 in summer, with the clock changes from the calendar and no list of timezones.
+
+**What to watch for**
+
+- British gas is sold in therms a day, not in MW. Its 23-hour day has as many therms as any other, so count the days.
+- These are hours, not the size of a contract. EEX sells gas in MW at some hubs, in MWh a day at others, such as the French one, and in therms a day in Britain (1.2.1.1). A day of its Italian (PSV) contract is always 24 MWh for each MW, even when the clocks change (1.2.5), where the hours here would give 23 or 25.
+- EEX's text gives 06:00 for the British hub too. That is Central European time, and 05:00 in Britain.
+- Before the dates above, days are refused. Some countries had other gas days.
+- The library doesn't know which contracts an exchange lists.
+
+To repeat it: `uv run python tools/check_gas_days.py`. [`checks/gas_days.json`](checks/gas_days.json) has the results.
+
+## Units of gas
+
+We found no published figures to compare the conversions with. They rest on the legal definition of the British thermal unit, the hand-worked cases, and a second way of working them out, from joules, in exact fractions.
+
+- The American definition of the British thermal unit gives an MMBtu that differs from ours by less than one part in ten billion.
+- A contract can name a rounded factor. ICE's British gas futures deliver 29.3071 kWh for each therm, where the legal size is 29.30710701593. On a million therms, that is 7 kWh.
+- Neither ICE nor EEX says, in the specifications we read, how many digits it uses to turn euros per MWh into dollars per MMBtu. A figure that they publish could differ from ours in the last digit.
+- How much of the gross heat is net depends on the gas. British statistics use 0.9 exactly for natural gas, and the government's guidance for combined heat and power says that the net is "approximately 10% lower" ([CHPQA Guidance Note 29](https://www.gov.uk/government/publications/chpqa-guidance-note-29-alternative-fuels-energy-inputs)). So the library has no number of its own.
 
 ## Business days
 
@@ -78,11 +109,11 @@ To repeat it: `uv run python tools/check_calendars.py`. [`checks/calendars.json`
 
 ## Average prices
 
-Germany's regulator, the Bundesnetzagentur, publishes the day-ahead price of every hour, and of every quarter hour since they began on 1 October 2025. It also publishes its own average for each day, month and year. We averaged the prices and compared: 2,903 days, 94 months and 7 years, from 1 January 2019 to 13 December 2026. All match to the cent, which is as far as it prints them.
+Germany's regulator, the Bundesnetzagentur, publishes the day-ahead price of every hour, and of every quarter hour since they began on 1 October 2025. It also publishes its own average for each day, month and year. We averaged the prices and compared: 2,919 days, 95 months and 7 years, from 1 January 2019 to 28 December 2026. All match to the cent, which is as far as it prints them.
 
 2025 is the hardest year: 6,551 hours up to September, then 8,836 quarter hours. We average each part, and `implied_price` weights the two by their hours. The answer is the published €89.32. Counting every price the same would give €90.97, because the quarter hours would count four times.
 
-On 15 December 2026 it had no prices for 21 November 2026, and no average for that day or that month. So those two are not compared.
+On 15 December 2026 it had no prices for 21 November 2026, and no average for that day or that month. It has them now, so none is left out.
 
 The repository has none of these prices, only how they compared. SMARD says that it is reviewing the licence for wholesale prices, so check its terms before you publish any yourself.
 

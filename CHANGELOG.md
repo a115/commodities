@@ -1,5 +1,46 @@
 # Changes
 
+## 0.10.0, 30 December 2026
+
+Gas contracts, in `commodities.gas.delivery`:
+
+- `TTF`, `THE` and `NBP` give the hours of any gas days, such as a month, a quarter or a winter. The answer is the same `Delivery` that power contracts give, so you can also see which hours a gas and a power contract share. In March 2027 each has 743 hours in Germany, and they share 737.
+- `TTF.day` finds the gas day of a time. For another hub, make your own `Hub`.
+- `tools/check_gas_days.py` compares 1,457 gas days at each hub with those that pipeline operators publish. All match.
+
+Units of gas, in `commodities.gas.units`:
+
+- Between dollars per MMBtu and euros per MWh, at an exchange rate you give, and between MMBtu and MWh.
+- `net_to_gross_efficiency` and `gross_to_net_efficiency`, for a power station's efficiency. Gas is sold by its gross heat, and most brochures use the net.
+
+`cases/gas.json` has hand-worked cases for both, and `vectors/gas_delivery_hours.csv` has the hours of every gas month, quarter, season and year from 2026 to 2031.
+
+Fixed:
+
+- `accepted_volumes` took anything with a start and an end as its half hour. Given a whole month, it answered for the month. It now refuses anything but a `SettlementPeriod`, and a ramp, pair or acceptance of the wrong kind.
+
+Changes to what was there:
+
+- `mw_to_mwh` raises TypeError, not ValueError, if `periods` is not an int. Every other function already did.
+- `fixed_for_floating` says so if the strike is text. Before, the error was about unpacking values.
+- `Delivery.overlap` raises TypeError, not AttributeError, for anything but a `Delivery`.
+
+How it is tested:
+
+- A test lists every public function and method, and fails if one is never given wrong input. Eighteen functions and classes had been left out. Looking at those found the errors above.
+- `tools/break_it.py` makes more kinds of break: a condition turned round, a list left unsorted, a minus sign dropped, and the last digit of a `Decimal` changed. It is also several times faster, and can break one part of the library.
+- Three breaks had been excused as harmless and were not, because they turn a whole number into a float, which loses digits and can't hold a very large number. The library itself was right. Tests now catch all three.
+
+Comparisons with published figures, repeated for this release:
+
+- The German auction, now read from the regulator's own site, SMARD.de: 43,588 quarter hours to 28 December 2026. British EFA blocks: 11,580. German averages: 3,021, with none left out. All match.
+- EEX's final prices: 276, for the 14 countries and zones that SMARD.de has. All match. Two of those couldn't be compared before. The other 239 need energy-charts.info, which was down on 29 and 30 December. They last matched on 19 December 2026, with 0.9.0. `tools/check_eex_prices.py --smard` is new.
+- The base, peak and off-peak hours of every day from 2015 to 2031 are the same now as in 0.9.0, for all the exchanges.
+- Germany's market value for solar, all 143 months; the holiday calendars; 9,359 British settlement periods; and 3,498 accepted volumes on 3 November 2026. All match.
+- British system prices: 105 days. They come out as they did before, with the same number of half hours that differ, 25 of 5,040. `CHECKS.md` explains those.
+- The averages that OMIE publishes for Spain and Portugal: all 676 daily ones match, and the 22 monthly ones come out as before.
+- Not repeated: the one day compared with OMIP's indices, because its site refused our script. It last matched for 0.9.0, and the code behind it hasn't changed.
+
 ## 0.9.0, 17 December 2026
 
 The library is now marked Beta. Names and arguments can still change before 1.0, and this file will say when they do.

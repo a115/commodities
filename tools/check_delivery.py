@@ -4,7 +4,7 @@
     uv run python tools/check_delivery.py 2026-12-13    # to a day of your choice
 
 - Germany: the quarter hours of the day-ahead auction, from 1 October 2025, its first day in quarter hours. They are
-  published by the Bundesnetzagentur (SMARD.de) and fetched from energy-charts.info. Every day must have the same ones.
+  published by the Bundesnetzagentur (SMARD.de). Every day must have the same ones.
 - Britain: the EFA blocks in which NESO, the grid operator, bought frequency response. Every block it lists must be one
   of ours. From September 2021 to November 2023 it gave UK clock times, with the day and the number of the block. From
   then on it gives UTC, which shows the short and long blocks when the clocks change.
@@ -30,10 +30,10 @@ from typing import Any
 from commodities.power.delivery import EEX_GERMANY, ICE_BRITAIN, days, efa_block
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a file, only tools/ would be on the path
+from tools.check_prices import series
 from tools.complete import complete, completeness
 
 RECORD = Path(__file__).resolve().parent.parent / "checks" / "power_delivery.json"
-PRICES = "https://api.energy-charts.info/price?bzn=DE-LU&start={}&end={}"
 NESO = "https://api.neso.energy/api/3/action/datastore_search_sql?"
 FIRST_GERMAN_DAY = dt.date(2025, 10, 1)
 CLOCK_TIMES_FROM, CLOCK_TIMES_TO = dt.date(2021, 9, 16), dt.date(2023, 11, 2)  # the whole of that list
@@ -59,18 +59,17 @@ def neso(query: str) -> list[dict[str, Any]]:
 
 
 def germany(last: dt.date) -> dict[str, Any]:
-    seconds = published(PRICES.format(FIRST_GERMAN_DAY, last))["unix_seconds"]
+    starts = [start for start, _ in series("quarterhour", FIRST_GERMAN_DAY, last)]
     theirs: dict[dt.date, list[dt.datetime]] = {}
-    for second in seconds:
-        start = dt.datetime.fromtimestamp(second, dt.UTC)
+    for start in starts:
         theirs.setdefault(start.astimezone(EEX_GERMANY.timezone).date(), []).append(start)
     every_day = [FIRST_GERMAN_DAY + dt.timedelta(days=n) for n in range((last - FIRST_GERMAN_DAY).days + 1)]
     ours = {day: [p.start for p in EEX_GERMANY.base([day]).split(15)] for day in every_day}
     return (
-        {"first": str(FIRST_GERMAN_DAY), "last": str(last), "quarter_hours": len(seconds)}
+        {"first": str(FIRST_GERMAN_DAY), "last": str(last), "quarter_hours": len(starts)}
         | completeness(map(str, ours), map(str, theirs))
         | {
-            "quarter hours given twice": sorted(str(s) for s, times in Counter(seconds).items() if times > 1),
+            "quarter hours given twice": sorted(str(start) for start, times in Counter(starts).items() if times > 1),
             "differ": sorted(str(day) for day in ours.keys() & theirs.keys() if ours[day] != theirs[day]),
         }
     )

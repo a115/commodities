@@ -1,6 +1,6 @@
 # commodities
 
-Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power contract, its average price, what a solar farm earned and what its PPA pays, business days, gas days, settlement periods, and British balancing payments.
+Energy trading calculations in Python, checked against the official rules and published figures: the hours in a power or gas contract, its average price, what a solar farm earned and what its PPA pays, gas units, business days, settlement periods, and British balancing payments.
 
 ```
 pip install commodities
@@ -9,7 +9,7 @@ pip install commodities
 - **If you write software**, use the library instead of working these rules out yourself.
 - **If you already have a system**, check it against [our test files](#test-your-own-system). They work with any language.
 
-It covers power contracts across Europe, and British gas and electricity settlement. It needs Python 3.11 or later.
+It covers power contracts across Europe, gas at the Dutch, German and British hubs, and British electricity settlement. It needs Python 3.11 or later.
 
 ## How many hours are in a power contract?
 
@@ -194,18 +194,64 @@ ours = Calendar("Our contract", [date(2027, 12, 24), date(2027, 12, 31)], 2027, 
 
 It doesn't cover the regions of Spain other than Madrid, other towns' local holidays, or other countries. Business days are not the hours of a power contract, above, where holidays count as ordinary weekdays. Nor are they the days an exchange trades or settles: exchange calendars are not covered.
 
-## Gas days and therms
+## How much gas is in a gas contract?
 
-A British gas day runs from 05:00 to 05:00. The clocks change early on a Sunday, so it is Saturday's gas day that gains or loses the hour.
+A gas day starts at 06:00 in the Netherlands and Germany, and at 05:00 in Britain, which is the same moment. It is named after the date it starts. The clocks change early on a Sunday, so it is Saturday's gas day that gains or loses the hour, not Sunday's as in power:
 
 ```python
-from commodities.gas.gb import GasDay, pence_per_therm_to_gbp_per_mwh
+from commodities.gas.delivery import NBP, TTF
 
-GasDay(date(2026, 3, 28)).hours  # 23, the Saturday
-round(pence_per_therm_to_gbp_per_mwh(70), 2)  # 23.88
+TTF.delivery(march).hours  # 743
+TTF.delivery(march).mwh(5)  # 3715, for five lots of 1 MW
+TTF.delivery([date(2027, 3, 27)]).hours  # 23, the Saturday
+TTF.day(datetime(2027, 3, 1, 4, 30, tzinfo=UTC))  # datetime.date(2027, 2, 28), as it is 05:30 there
 ```
 
-`GasDay.containing` finds the gas day for a time. There are conversions back to pence per therm, and between therms and MWh.
+`THE` is the German hub. All the names for days work here too, such as `quarter` and `winter`. British gas is sold in therms a day, and a day of 23 hours has as many as any other. So count the days:
+
+```python
+5_000 * len(march)  # 155000, the therms in five lots of 1,000 a day
+NBP.delivery(march) == TTF.delivery(march)  # True, the same hours
+```
+
+## My totals match. Do the deliveries?
+
+Say you buy March gas for a power station and sell its March power in Germany. Both contracts have 743 hours. But the gas month starts and ends six hours after the power month, so they share only 737:
+
+```python
+gas, power = TTF.delivery(march), EEX_EUROPE.base(march)
+
+gas.hours, power.hours  # (743, 743)
+gas.overlap(power).hours  # 737
+gas.start - power.start  # datetime.timedelta(seconds=21600), six hours
+```
+
+For the first six hours you have sold power and have no gas, and for the last six you have gas and have sold no power. A check that only compares totals doesn't show it. Gas and power give the same kind of answer here, so you can compare any two contracts like this, also in two countries.
+
+## What is this gas price in another unit?
+
+```python
+from commodities.gas.gb import pence_per_therm_to_gbp_per_mwh
+from commodities.gas.units import eur_per_mwh_to_usd_per_mmbtu, net_to_gross_efficiency
+
+round(pence_per_therm_to_gbp_per_mwh(70), 2)  # 23.88
+round(eur_per_mwh_to_usd_per_mmbtu(30.70, usd_per_eur=1.15), 2)  # 10.35
+```
+
+Each has its opposite, and there are conversions between MWh, therms and MMBtu. You give the exchange rate, because your contract says which one to use.
+
+Gas is sold by its gross heat, but a power station is often sold by its efficiency on the net heat, which is a higher number. Use that number with a gas price and the station seems to burn a tenth less gas than it does:
+
+```python
+efficiency = net_to_gross_efficiency(0.60, net_per_gross=0.9)
+round(efficiency, 2)  # 0.54
+round(30 / 0.60, 2)  # 50.0, what the fuel for a MWh of power seems to cost, with gas at €30
+round(30 / efficiency, 2)  # 55.56, what it costs
+```
+
+On 1,000 MWh of power, that mistake hides €5,556 of fuel. How much of the heat is net depends on the gas, so you give that too. For natural gas it is about 0.9. You may know gross heat as GCV or HHV, and net heat as NCV or LHV.
+
+These use the exact legal size of a therm and an MMBtu. A contract can say otherwise: ICE's British gas futures deliver 29.3071 kWh for each therm. To repeat an invoice or an index to the last digit, use the factor and the rounding that it names.
 
 ## British balancing payments and the system price
 
@@ -234,14 +280,15 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 
 | What | Compared with | Result |
 |---|---|---|
-| Hours in German contracts | 42,628 quarter hours of the day-ahead auction | All match |
-| British trading days and EFA blocks | 11,520 blocks in which the grid operator bought frequency response | All match |
+| Hours in German contracts | 43,588 quarter hours of the day-ahead auction | All match |
+| British trading days and EFA blocks | 11,580 blocks in which the grid operator bought frequency response | All match |
 | Hours in EEX contracts, in 30 countries and zones | 513 final prices published by EEX, base and peak | All match to the cent |
-| Average prices | 3,004 daily, monthly and yearly averages from Germany's regulator | All match to the cent |
+| Average prices | 3,021 daily, monthly and yearly averages from Germany's regulator | All match to the cent |
 | Capture prices | Germany's monthly market value for solar, January 2015 to November 2026, from the grid operators' own inputs | All 143 match, to the 0.001 ct/kWh they publish |
 | Average prices in Spain and Portugal | 676 daily averages published by OMIE, from 2023 to 2026, in hours and in quarter hours | All match to the cent |
 | | 22 monthly averages published by OMIE | 6 match. The 16 in months when the clocks changed are an average of the days, not of the hours |
 | Hours in OMIP contracts | OMIP's base and peak indices for Spain and Portugal on one day | All match to the cent |
+| Gas days | 1,457 days at each of three places, one Dutch, one German and one British, as pipeline operators publish them, from 2023 to 2026 | All match |
 | Settlement periods | 9,359 periods published by Elexon, which runs British electricity settlement | All match |
 | Accepted offers and bids | Elexon's volumes for 170,609 half hours of individual units | All match to within 0.001 MWh |
 | System prices since November 2024 | Every step of Elexon's calculation for 5,040 half hours | 5,015 match at every step, and all but one match on price |
@@ -250,15 +297,15 @@ One case is left to you. When the clocks go back, an hour of local time happens 
 | Holidays in Spain and Madrid | The official lists from 2019 to 2027: 77 days everywhere in Spain, 126 in Madrid | All match |
 | TARGET's Easter | Good Friday and Easter Monday, as the Spanish and British lists date them, 2019 to 2029 | All match |
 
-We haven't compared off-peak hours, gas days or therms with published data. Those rest on examples worked out by hand from the official rules. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the differences and how to repeat the checks.
+We haven't compared off-peak hours or units of gas with published data. Those rest on examples worked out by hand from the official rules. [How we checked it](https://github.com/a115/commodities/blob/main/CHECKS.md) has the sources, the differences and how to repeat the checks.
 
-The library is not certified or endorsed by Elexon, EEX, ICE, NESO, OMIE, OMIP or the ECB.
+The library is not certified or endorsed by Elexon, EEX, ENTSOG, ICE, NESO, OMIE, OMIP or the ECB.
 
 ## Test your own system
 
 Each [release](https://github.com/a115/commodities/releases) has our test files in one zip. [The guide](https://github.com/a115/commodities/blob/main/TEST-FILES.md) explains every field, with examples for Excel and Java.
 
-Start with [the cases](https://github.com/a115/commodities/tree/main/cases). We worked out those answers by hand, and nearly all of them say why. There are also two spreadsheets: [the hours in every month, quarter, season and year](https://github.com/a115/commodities/blob/main/vectors/power_delivery_hours.csv) from 2026 to 2031, and [settlement periods](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) around every clock change from 2024 to 2027.
+Start with [the cases](https://github.com/a115/commodities/tree/main/cases). We worked out those answers by hand, and nearly all of them say why. There are also three spreadsheets: the hours in every month, quarter, season and year from 2026 to 2031, for [power](https://github.com/a115/commodities/blob/main/vectors/power_delivery_hours.csv) and for [gas](https://github.com/a115/commodities/blob/main/vectors/gas_delivery_hours.csv), and [settlement periods](https://github.com/a115/commodities/blob/main/vectors/gb_settlement_periods.csv) around every clock change from 2024 to 2027.
 
 ## Tell us what you need
 

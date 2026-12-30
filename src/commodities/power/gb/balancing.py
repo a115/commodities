@@ -30,7 +30,15 @@ from fractions import Fraction
 from itertools import combinations, pairwise
 from math import lcm
 
-from commodities._checks import require_above_zero, require_aware, require_decimal, require_int, require_once
+from commodities._checks import (
+    require_a,
+    require_above_zero,
+    require_aware,
+    require_decimal,
+    require_each,
+    require_int,
+    require_once,
+)
 from commodities._numbers import ZERO, to_decimal
 from commodities.power.gb import SettlementPeriod
 
@@ -197,7 +205,7 @@ def _checked(pairs: Iterable[AcceptedPair], loss_multiplier: Decimal) -> tuple[A
 
 def _in_order(ramps: Iterable[Ramp], name: str) -> tuple[Ramp, ...]:
     """The ramps by time. Elexon's files often repeat a row, which does no harm. A gap or an overlap does."""
-    ordered = tuple(sorted(set(ramps), key=lambda ramp: ramp.start))
+    ordered = tuple(sorted(set(require_each(ramps, Ramp, "ramp")), key=lambda ramp: ramp.start))
     if not ordered:
         raise ValueError(f"{name} has no ramps")
     for one, two in pairwise(ordered):
@@ -333,7 +341,8 @@ def accepted_volumes(
     covers the whole period, so a missing value means a missing row.
 
     Raises ValueError if the plan has a gap or an overlap, or does not cover the period; if a pair or an instruction
-    appears twice; or if a pair is missing, such as the second when there is a third.
+    appears twice; or if a pair is missing, such as the second when there is a third. Raises TypeError for a period that
+    is not a SettlementPeriod, or anything else of the wrong kind.
 
     >>> from datetime import date
     >>> period = SettlementPeriod(date(2026, 12, 1), 20)
@@ -346,11 +355,12 @@ def accepted_volumes(
     ... ).pairs[0].offer_volume
     Decimal('10')
     """
+    require_a(period, SettlementPeriod, "period")
     plan = _in_order(plan, "the plan")
     if plan[0].start > period.start or plan[-1].end < period.end:
         raise ValueError(f"the plan must cover the whole period, {period.start} to {period.end}")
-    pairs = tuple(sorted(pairs, key=lambda pair: pair.number))
-    issued = sorted(acceptances, key=lambda acceptance: acceptance.number)
+    pairs = tuple(sorted(require_each(pairs, BidOffer, "pair"), key=lambda pair: pair.number))
+    issued = sorted(require_each(acceptances, Acceptance, "acceptance"), key=lambda acceptance: acceptance.number)
     require_once((pair.number for pair in pairs), "pair")
     require_once((acceptance.number for acceptance in issued), "acceptance")
 
