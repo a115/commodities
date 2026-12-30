@@ -214,6 +214,20 @@ TTF.day(datetime(2027, 3, 1, 4, 30, tzinfo=UTC))  # datetime.date(2027, 2, 28), 
 NBP.delivery(march) == TTF.delivery(march)  # True, the same hours
 ```
 
+## My totals match. Do the deliveries?
+
+Say you buy March gas for a power station and sell its March power in Germany. Both contracts have 743 hours. But the gas month starts and ends six hours after the power month, so they share only 737:
+
+```python
+gas, power = TTF.delivery(march), EEX_EUROPE.base(march)
+
+gas.hours, power.hours  # (743, 743)
+gas.overlap(power).hours  # 737
+gas.start - power.start  # datetime.timedelta(seconds=21600), six hours
+```
+
+For the first six hours you have sold power and have no gas, and for the last six you have gas and have sold no power. A check that only compares totals doesn't show it. Gas and power give the same kind of answer here, so you can compare any two contracts like this, also in two countries.
+
 ## What is this gas price in another unit?
 
 ```python
@@ -229,10 +243,15 @@ Each has its opposite, and there are conversions between MWh, therms and MMBtu. 
 Gas is sold by its gross heat, but a power station is often sold by its efficiency on the net heat, which is a higher number. Use that number with a gas price and the station seems to burn a tenth less gas than it does:
 
 ```python
-round(net_to_gross_efficiency(0.60, net_per_gross=0.9), 2)  # 0.54
+efficiency = net_to_gross_efficiency(0.60, net_per_gross=0.9)
+round(efficiency, 2)  # 0.54
+round(30 / 0.60, 2)  # 50.0, what the fuel for a MWh of power seems to cost, with gas at €30
+round(30 / efficiency, 2)  # 55.56, what it costs
 ```
 
-How much of the heat is net depends on the gas, so you give that too. For natural gas it is about 0.9.
+On 1,000 MWh of power, that mistake hides €5,556 of fuel. How much of the heat is net depends on the gas, so you give that too. For natural gas it is about 0.9. You may know gross heat as GCV or HHV, and net heat as NCV or LHV.
+
+These use the exact legal size of a therm and an MMBtu. A contract can say otherwise: ICE's British gas futures deliver 29.3071 kWh for each therm. To repeat an invoice or an index to the last digit, use the factor and the rounding that it names.
 
 ## British balancing payments and the system price
 

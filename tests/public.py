@@ -22,13 +22,26 @@ def classes() -> set[type]:
     return {value for module in modules() for name in module.__all__ if inspect.isclass(value := getattr(module, name))}
 
 
-def callables() -> set[str]:
-    """Functions, classes and methods, as `month`, `Calendar` and `Calendar.adjust`."""
-    functions = {name for module in modules() for name in module.__all__ if inspect.isfunction(getattr(module, name))}
+def underlying(call: object) -> object:
+    """The function itself, for a method of a value or a class. Two can share a name, and this tells them apart."""
+    return getattr(call, "__func__", call)
+
+
+def callables() -> set[object]:
+    """Every function, class and method. One that two modules offer, such as `month`, is there once."""
+    functions = {
+        value for module in modules() for name in module.__all__ if inspect.isfunction(value := getattr(module, name))
+    }
     methods = {
-        f"{cls.__name__}.{name}"
+        underlying(value)
         for cls in classes()
         for name, value in vars(cls).items()
         if not name.startswith("_") and isinstance(value, (classmethod, staticmethod, FunctionType))
     }
-    return functions | {cls.__name__ for cls in classes()} | methods
+    return functions | classes() | methods
+
+
+def modules_that_list_nothing() -> set[str]:
+    """Public modules without `__all__`, where a new function could hide."""
+    found = {module.name for module in pkgutil.walk_packages(commodities.__path__, "commodities.")}
+    return {name for name in found if "._" not in name} - {module.__name__ for module in modules()}

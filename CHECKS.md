@@ -72,7 +72,7 @@ We also worked the hours out in a second way, from the words of the regulation: 
 **What to watch for**
 
 - British gas is sold in therms a day, not in MW. Its 23-hour day has as many therms as any other, so count the days.
-- A day of EEX's Italian (PSV) gas contract is always 24 MWh for each MW, even when the clocks change (1.2.5). The hours here would give 23 or 25.
+- These are hours, not the size of a contract. EEX sells gas in MW at some hubs, in MWh a day at others, such as the French one, and in therms a day in Britain (1.2.1.1). A day of its Italian (PSV) contract is always 24 MWh for each MW, even when the clocks change (1.2.5), where the hours here would give 23 or 25.
 - EEX's text gives 06:00 for the British hub too. That is Central European time, and 05:00 in Britain.
 - Before the dates above, days are refused. Some countries had other gas days.
 - The library doesn't know which contracts an exchange lists.
@@ -84,6 +84,7 @@ To repeat it: `uv run python tools/check_gas_days.py`. [`checks/gas_days.json`](
 We found no published figures to compare the conversions with. They rest on the legal definition of the British thermal unit, the hand-worked cases, and a second way of working them out, from joules, in exact fractions.
 
 - The American definition of the British thermal unit gives an MMBtu that differs from ours by less than one part in ten billion.
+- A contract can name a rounded factor. ICE's British gas futures deliver 29.3071 kWh for each therm, where the legal size is 29.30710701593. On a million therms, that is 7 kWh.
 - Neither ICE nor EEX says, in the specifications we read, how many digits it uses to turn euros per MWh into dollars per MMBtu. A figure that they publish could differ from ours in the last digit.
 - How much of the gross heat is net depends on the gas. British statistics use 0.9 exactly for natural gas, and the government's guidance for combined heat and power says that the net is "approximately 10% lower" ([CHPQA Guidance Note 29](https://www.gov.uk/government/publications/chpqa-guidance-note-29-alternative-fuels-energy-inputs)). So the library has no number of its own.
 

@@ -4,7 +4,8 @@
 
 Gas contracts, in `commodities.gas.delivery`:
 
-- `TTF`, `THE` and `NBP` give the hours of any gas days, such as a month, a quarter or a winter. The answer is the same `Delivery` that power contracts give, with its hours, its energy and `split`. `TTF.day` finds the gas day of a time. For another hub, make your own `Hub`.
+- `TTF`, `THE` and `NBP` give the hours of any gas days, such as a month, a quarter or a winter. The answer is the same `Delivery` that power contracts give, so you can also see which hours a gas and a power contract share. In March 2027 each has 743 hours in Germany, and they share 737.
+- `TTF.day` finds the gas day of a time. For another hub, make your own `Hub`.
 - `tools/check_gas_days.py` compares 1,457 gas days at each hub with those that pipeline operators publish. All match.
 
 Units of gas, in `commodities.gas.units`:
@@ -14,16 +15,25 @@ Units of gas, in `commodities.gas.units`:
 
 `cases/gas.json` has hand-worked cases for both, and `vectors/gas_delivery_hours.csv` has the hours of every gas month, quarter, season and year from 2026 to 2031.
 
+Fixed:
+
+- `accepted_volumes` took anything with a start and an end as its half hour. Given a whole month, it answered for the month. It now refuses anything but a `SettlementPeriod`, and a ramp, pair or acceptance of the wrong kind.
+
 Changes to what was there:
 
 - `mw_to_mwh` raises TypeError, not ValueError, if `periods` is not an int. Every other function already did.
 - `fixed_for_floating` says so if the strike is text. Before, the error was about unpacking values.
+- `Delivery.overlap` raises TypeError, not AttributeError, for anything but a `Delivery`.
 
 How it is tested:
 
-- A test lists every public function and method, and fails if one is never given wrong input. Eighteen functions and classes had been left out, and that is how the two errors above were found.
+- A test lists every public function and method, and fails if one is never given wrong input. Eighteen functions and classes had been left out. Looking at those found the errors above.
 - `tools/break_it.py` makes more kinds of break: a condition turned round, a list left unsorted, a minus sign dropped, and the last digit of a `Decimal` changed. It is also several times faster, and can break one part of the library.
-- The comparisons with the German auction and with EEX's final prices were not repeated on 29 December 2026, because energy-charts.info didn't answer. They must be before this is released.
+- Three breaks had been excused as harmless and were not, because they turn a whole number into a float, which loses digits and can't hold a very large number. The library itself was right. Tests now catch all three.
+
+Not repeated for this release:
+
+- energy-charts.info couldn't be reached on 29 December 2026, so the comparisons with the German auction and with EEX's final prices were not repeated. Both last matched on 19 December 2026, with 0.9.0. The base, peak and off-peak hours of every day from 2015 to 2031 are the same now as in 0.9.0, for all the exchanges.
 
 ## 0.9.0, 17 December 2026
 

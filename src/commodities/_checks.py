@@ -8,6 +8,9 @@ import numbers
 from collections import Counter
 from collections.abc import Iterable
 from decimal import Decimal
+from typing import TypeVar
+
+_Kind = TypeVar("_Kind")
 
 
 def require_date(value: dt.date, name: str) -> None:
@@ -62,6 +65,20 @@ def require_int(value: int, name: str) -> None:
     """Refuses True and False, which Python counts as 1 and 0."""
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"{name} must be an int, not {type(value).__name__}")
+
+
+def require_a(value: object, kind: type, name: str) -> None:
+    """Refuses something that would pass for what is wanted: a day has a start and an end, as a half hour does."""
+    if not isinstance(value, kind):
+        a = "an" if kind.__name__[0] in "AEIOU" else "a"
+        raise TypeError(f"{name} must be {a} {kind.__name__}, not {type(value).__name__}")
+
+
+def require_each(values: Iterable[_Kind], kind: type[_Kind], name: str) -> tuple[_Kind, ...]:
+    listed = tuple(values)
+    for value in listed:
+        require_a(value, kind, name)
+    return listed
 
 
 def require_above_zero(value: Decimal, name: str) -> None:

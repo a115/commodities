@@ -1,7 +1,10 @@
 """Every value the library hands out can be trusted to stay as it was made."""
 
+import ast
 import dataclasses
 import datetime as dt
+import subprocess
+import sys
 from decimal import Decimal
 
 import pytest
@@ -67,3 +70,29 @@ def test_every_public_class_is_checked_here() -> None:
 def test_days_and_periods_sort_by_time() -> None:
     assert SettlementPeriod(DAY, 2) < SettlementPeriod(DAY, 10) < SettlementPeriod(DAY + dt.timedelta(days=1), 1)
     assert GasDay(DAY) < GasDay(DAY + dt.timedelta(days=1))
+
+
+def test_no_constant_depends_on_the_precision_when_it_is_first_imported() -> None:
+    """In a new process, because a module is only worked out once. A program can set its own precision before that."""
+    names = [module.__name__ for module in public.modules()]
+    look = (
+        "constants = {f'{name}.{key}': str(value) for name in names"
+        " for key, value in vars(importlib.import_module(name)).items() if isinstance(value, decimal.Decimal)}"
+    )
+    program = f"""
+import decimal, importlib
+names = {names}
+with decimal.localcontext(decimal.Context(prec=1, traps=SIGNALS)):
+    {look}
+from commodities.gas.units import mmbtu_to_mwh
+print(constants, mmbtu_to_mwh(decimal.Decimal(10_000)))
+"""
+    for signals in ("[]", "[decimal.Inexact, decimal.Rounded]"):
+        run = subprocess.run(  # noqa: S603 (our own program)
+            [sys.executable, "-c", program.replace("SIGNALS", signals)], capture_output=True, text=True, check=False
+        )
+        assert run.returncode == 0, run.stderr
+        constants, _, converted = run.stdout.strip().rpartition(" ")
+        assert ast.literal_eval(constants)["commodities.gas.units.MWH_PER_MMBTU"] == "0.2930710701593"
+        assert ast.literal_eval(constants)["commodities.gas.gb.MWH_PER_THERM"] == "0.02930710701593"
+        assert Decimal(converted) == Decimal("2930.710701593")

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import NamedTuple, overload
 
-from commodities._checks import require_aware, require_date, require_int, require_number, require_once
+from commodities._checks import require_a, require_aware, require_date, require_int, require_number, require_once
 
 DAY = dt.timedelta(days=1)
 HOUR = dt.timedelta(hours=1)
@@ -106,12 +106,14 @@ class Delivery:
     def overlap(self, other: Delivery) -> Delivery:
         """The hours that are in both, such as the part of a year that is in March. It has no hours if none are.
 
-        Raises ValueError if they share part of an hour, which only intervals of your own can.
+        Raises ValueError if they share part of an hour, which only intervals of your own can. Raises TypeError for
+        anything but a Delivery.
 
         >>> from commodities.power.delivery import EEX_EUROPE
         >>> EEX_EUROPE.peak(year(2027)).overlap(EEX_EUROPE.base(month(2027, 3))).hours
         276
         """
+        require_a(other, Delivery, "other")
         shared = []
         ours, theirs = list(self.intervals[::-1]), list(other.intervals[::-1])
         while ours and theirs:

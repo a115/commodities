@@ -212,8 +212,8 @@ DELIVERY_MISTAKES = {
     ],
 }
 UNITS_MISTAKES = {
-    "an MMBtu is a therm": [("10 * MWH_PER_THERM", "MWH_PER_THERM")],
-    "an MMBtu is a hundred therms": [("10 * MWH_PER_THERM", "100 * MWH_PER_THERM")],
+    "an MMBtu is a therm": [('"0.2930710701593"', '"0.02930710701593"')],
+    "an MMBtu is a hundred therms": [('"0.2930710701593"', '"2.930710701593"')],
     "the exchange rate upside down": [
         ("return usd_per_eur * MWH_PER_MMBTU if", "return 1 / usd_per_eur * MWH_PER_MMBTU if")
     ],
@@ -224,7 +224,7 @@ UNITS_MISTAKES = {
     "euros multiplied, not divided": [
         ("return price / _usd_per_mmbtu(price", "return price * _usd_per_mmbtu(price"),
     ],
-    "0.293071, as traders write it": [("10 * MWH_PER_THERM", 'Decimal("0.293071")')],
+    "0.293071, as traders write it": [('"0.2930710701593"', '"0.293071"')],
     "the net number used as it is": [("= efficiency * net_per_gross", "= efficiency")],
     "net and gross the wrong way round": [("= efficiency * net_per_gross", "= efficiency / net_per_gross")],
     "a percentage is let in": [("if gross > 1:", "if False:")],
@@ -351,3 +351,9 @@ def test_the_spreadsheet_of_gas_hours() -> None:
         start, end = (instant(row[name]) for name in ("start_utc", "end_utc"))
         assert (end - start) / dt.timedelta(hours=1) == int(row["hours"])
         assert abs(int(row["hours"]) - 24 * int(row["gas_days"])) <= 1
+
+
+def test_a_clock_that_moves_by_half_an_hour_is_refused() -> None:
+    island = Hub("mine", ZoneInfo("Australia/Lord_Howe"), 6, first_day=dt.date(2016, 1, 1))
+    with pytest.raises(ValueError, match="must be a whole number of hours"):
+        island.delivery([dt.date(2026, 10, 3)])

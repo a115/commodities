@@ -25,7 +25,12 @@ day is a Sunday:
 >>> TTF.delivery([sunday]).hours, EEX_EUROPE.base([sunday]).hours
 (24, 23)
 
-A month of gas has as many hours as a month of power, but starts and ends six hours later in Germany.
+A month of gas has as many hours as a month of power, but starts and ends six hours later in Germany. So the two have
+the same total and don't cover the same time:
+
+>>> gas, power = TTF.delivery(month(2027, 3)), EEX_EUROPE.base(month(2027, 3))
+>>> gas.hours, power.hours, gas.overlap(power).hours
+(743, 743, 737)
 
 TTF and THE are sold in MW, so the energy depends on the hours. One lot is 1 MW:
 
@@ -44,9 +49,9 @@ A gas year is a winter and the summer after it:
 >>> TTF.delivery(winter(2026) + summer(2027)).hours
 8760
 
-EEX sells gas at ten more hubs. Its specifications start the day at 06:00 at all of them, and give 23 or 25 MWh for each
-MW when the clocks change, but for one: a day of its Italian (PSV) contract is always 24 MWh. This works out hours. It
-is not a list of what an exchange sells.
+Other gas contracts count their quantity in other ways. EEX sells French gas in MWh a day, for example, and a day of its
+Italian (PSV) contract is 24 MWh for each MW even when the clocks change (0106a, 1.2.1.1 and 1.2.5). This works out
+which hours a delivery covers. It doesn't say how big an exchange's lot is.
 """
 
 from __future__ import annotations
@@ -96,6 +101,9 @@ __all__ = [
 @dataclass(frozen=True, slots=True)
 class Hub:
     """How one gas hub counts its days. `TTF`, `THE` and `NBP` are the ones we have checked.
+
+    It says when a day starts and ends, and nothing about a contract's size or its price. A `Delivery` has whole hours,
+    so a day when the clocks move by half an hour, as on Lord Howe Island, is refused.
 
     - `day_starts`: the hour a gas day starts, on the date it is named after.
     - `first_day`: the first gas day that these hours are known to be right for. Earlier ones are refused.

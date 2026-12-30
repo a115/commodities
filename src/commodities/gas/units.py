@@ -5,10 +5,18 @@
   Source: https://www.legislation.gov.uk/uksi/1995/1804/schedule/made
   The United States defines its unit apart from ours, and the two differ by less than one part in ten billion. (NIST
   Special Publication 811, Appendix B.8, "British thermal unit IT".)
+- A contract or a published index may use a rounded factor, and rounding of its own. ICE's British gas futures deliver
+  29.3071 kWh for each therm, where the exact figure is 29.30710701593. To repeat a calculation like that, use its
+  factor and not these functions.
+  Source: https://www.ice.com/products/910/UK-NBP-Natural-Gas-Futures
 - Gas is sold by its gross heat, which counts the heat that leaves as steam when it burns. (Commission Regulation (EU)
   2015/703, Article 13: "energy: kWh (based on GCV)".) An engine or a turbine is often sold by its efficiency on the net
-  heat, which leaves the steam out, and so is a higher number.
+  heat, which leaves the steam out, and so is a higher number. Gross heat is also called the gross calorific value
+  (GCV) or higher heating value (HHV), and net heat the net calorific value (NCV) or lower heating value (LHV).
   Source: https://eur-lex.europa.eu/eli/reg/2015/703/oj
+
+Gross and net are about the fuel here. A plant's output can be gross or net too, before or after the power that it uses
+itself. That is another matter, and nothing here changes it.
 
 How much of the gross heat is net depends on the gas, so you give that number. For natural gas it is about 0.9. The
 British government's statistics use 0.9 exactly (Digest of UK Energy Statistics 2026, tables A.1 and A.2).
@@ -21,7 +29,6 @@ from decimal import Decimal
 from typing import overload
 
 from commodities._checks import require_number, require_one_kind
-from commodities.gas.gb import MWH_PER_THERM
 
 __all__ = [
     "MWH_PER_MMBTU",
@@ -33,7 +40,9 @@ __all__ = [
     "usd_per_mmbtu_to_eur_per_mwh",
 ]
 
-MWH_PER_MMBTU = 10 * MWH_PER_THERM
+# Written out, not worked out from the therm. Decimal arithmetic here would round to the precision that a program had
+# set when it first imported this, and the answer would stay rounded.
+MWH_PER_MMBTU = Decimal("0.2930710701593")
 """Exact: 1,055.05585257348 MJ divided by 3,600 MJ per MWh."""
 
 # As in `commodities.gas.gb`: a Decimal gives a Decimal, an int or a float gives a float, and nothing is rounded.
